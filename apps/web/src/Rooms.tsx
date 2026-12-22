@@ -1,287 +1,238 @@
-import { useEffect, useRef, useState } from 'react'
-import { Bot, Check, Clock3, Copy, DoorOpen, Link2, RefreshCw, Swords, Users } from 'lucide-react'
-import type { Mode } from './game'
+import { useEffect, useState, useRef } from 'react'
+import { Bot, Check, Copy, Link2, DoorOpen, Users, RefreshCw, Radio } from 'lucide-react'
+import { newToken, request, remember, resume, RoomError, type Credentials, type Session } from './live'
 import { title } from './shared'
+import type { Mode } from './game'
 import './rooms.css'
 
 type Props = {
-  kind: 'create' | 'join'
+  kind: 'create' | 'join' | 'resume'
   mode: Mode
-  onPlay: (mode: Mode) => void
+  onPlay: (mode: Mode, room?: Session) => void
   onClose: () => void
 }
-type Room = { code: string; token: string; mode: Mode; expires: number; full: boolean }
-
-// One shared practice lobby per browser profile. No live credentials or match data.
-const key = 'zz:practice-room'
-const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const demos = ['PLAYZZ', 'FULLZZ', 'LATEZZ']
-const normalize = (code: string) => code.toUpperCase().replace(/[\s-]/g, '')
-const random = (length: number) =>
-  Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => alphabet[b % 32]).join('')
-
-function createRoom(mode: Mode, previous?: Room): Room {
-  let code = random(6)
-  while (demos.includes(code) || code === previous?.code) code = random(6)
-  return { code, token: random(39), mode, expires: previous?.expires ?? Date.now() + 600_000, full: false }
-}
-
-function readRoom(): Room | null {
-  try {
-    const r = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (
-      r &&
-      typeof r.code === 'string' &&
-      typeof r.token === 'string' &&
-      (r.mode === 'squad' || r.mode === 'duel') &&
-      Number.isFinite(r.expires) &&
-      typeof r.full === 'boolean'
-    )
-      return r
-  } catch {
-    /* A blocked storage area still supports the built-in practice codes. */
-  }
-  return null
-}
-
-function countdown(seconds: number) {
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-}
-
+const normalize = (s: string) => s.toUpperCase().replace(/[\s-]/g, '')
 export default function Rooms({ kind, mode, onPlay, onClose }: Props) {
-  const host = kind === 'create'
-  const [room, setRoom] = useState(readRoom)
-  const [choice, setChoice] = useState(mode)
-  const [now, setNow] = useState(Date.now)
-  const [token, setToken] = useState(() =>
-    host ? null : new URLSearchParams(location.hash.slice(1)).get('invite'),
+  const [code, enter] = useState(() =>
+    normalize(new URLSearchParams(location.hash.slice(1)).get('invite') ?? ''),
   )
-  const [input, setInput] = useState('')
-  const [message, setMessage] = useState('')
-  const [manual, setManual] = useState('')
+  const [chosen, choose] = useState(mode)
+  const [waiting, wait] = useState<Session | null>(null)
   const [busy, setBusy] = useState(false)
-  const pending = useRef(false)
+  const [error, warn] = useState('')
+  const [note, say] = useState('')
+  const [manual, show] = useState('')
+  const [seconds, tick] = useState(600)
+  const active = useRef(true)
+  const running = useRef(false)
+  const [token] = useState(newToken)
+  const join = kind === 'join'
+  const [restoring, restore] = useState(kind === 'resume')
+  const url = location.origin + location.pathname + '#invite=' + waiting?.code
 
-  useEffect(() => {
-    if (token !== null) history.replaceState(history.state, '', location.pathname + location.search)
-  }, [token])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    function sync(e: StorageEvent) {
-      if (e.key !== key && e.key !== null) return
-      setRoom(readRoom())
-      setManual('')
-      setMessage('')
+  function accept(creds: Credentials, initial: Session['initial']) {
+    if (!active.current) return
+    const seat = { ...creds, code: initial.code, initial }
+    remember(seat)
+    if (initial.game) onPlay(initial.mode, seat)
+    else {
+      wait(seat)
+      choose(initial.mode)
+      tick(Math.ceil((initial.expires - initial.now) / 1000))
     }
-    window.addEventListener('storage', sync)
+  }
+  async function connect(
+    op: 'create' | 'join' | 'sync' | 'rotate',
+    credentials: Credentials = { token, code },
+  ) {
+    if (running.current) return
+    running.current = true
+    setBusy(true)
+    warn('')
+    say('')
+    show('')
+    try {
+      if (op === 'rotate' && waiting) {
+        await request(waiting, 'leave')
+        remember(null)
+        wait(null)
+      }
+      const initial = await request(credentials, op === 'rotate' ? 'create' : op, { mode: chosen })
+      accept(credentials, initial)
+    } catch (e) {
+      if (e instanceof RoomError) remember(null)
+      warn(e instanceof RoomError ? e.message : 'Connection interrupted. Please try again.')
+    } finally {
+      running.current = false
+      setBusy(false)
+      restore(false)
+    }
+  }
+  useEffect(() => {
+    active.current = true
+    if (location.hash.startsWith('#invite='))
+      history.replaceState(null, '', location.pathname + location.search)
+    const saved = resume()
+    if (kind === 'resume' && saved) void connect('sync', saved)
+    else restore(false)
     return () => {
-      window.removeEventListener('storage', sync)
-      window.clearInterval(timer)
+      active.current = false
     }
   }, [])
-
-  const code = normalize(input)
-  const demo = !host && token === null && code === demos[0]
-  const match = room && (host || (token !== null ? token === room.token : code === room.code)) ? room : null
-  const expiresIn = match ? Math.ceil((match.expires - now) / 1000) : 0
-  const full = match?.full || (!host && token === null && code === demos[1])
-  const expired = (match && expiresIn <= 0) || (!host && token === null && code === demos[2])
-  const unavailable = full || expired || (!host && !match && !demo && (token !== null || code.length >= 6))
-  const ready = !unavailable && (demo || match)
-  const link = location.origin + location.pathname + '#invite=' + (match?.token ?? '')
-
-  async function copy(value: string, label: string) {
+  useEffect(() => {
+    if (!waiting) return
+    const seat = waiting
+    let stopped = false
+    let timer: number
+    async function poll() {
+      if (stopped) return
+      if (!running.current)
+        try {
+          const state = await request(seat, 'sync')
+          if (stopped || running.current) return
+          warn('')
+          if (state.game) {
+            accept(seat, state)
+            return
+          }
+          tick(Math.max(0, Math.ceil((state.expires - state.now) / 1000)))
+        } catch (e) {
+          if (stopped || running.current) return
+          if (e instanceof RoomError) {
+            remember(null)
+            wait(null)
+            warn(e.message)
+            return
+          }
+          warn('Reconnecting…')
+        }
+      timer = window.setTimeout(poll, 900)
+    }
+    timer = window.setTimeout(poll, 600)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [waiting])
+  async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value)
-      setManual('')
-      setMessage(label + ' copied.')
+      say('Copied')
+      show('')
     } catch {
-      setManual(value)
-      setMessage('Select the text below to copy it.')
+      show(value)
+      say('Select and copy below.')
     }
   }
-
-  // Serialize simultaneous join, rotate and close clicks from other local tabs.
-  async function act(action: 'create' | 'close' | 'rotate' | 'play') {
-    if (pending.current) return
-    pending.current = true
+  async function close() {
+    if (!waiting || running.current) return
+    running.current = true
     setBusy(true)
-    setManual('')
-    setMessage('')
-    function apply() {
-      if (action === 'play' && demo) return onPlay(mode)
-      const current = readRoom()
-      if (current?.token !== room?.token || current?.full !== room?.full) {
-        setRoom(current)
-        setMessage('The room changed. Check the latest invitation.')
-        return
-      }
-      if (action === 'close') {
-        localStorage.removeItem(key)
-        return onClose()
-      }
-      if (action !== 'create' && (!current || current.full || Date.now() >= current.expires)) {
-        setNow(Date.now())
-        return
-      }
-      if (action === 'play' && current) {
-        localStorage.setItem(key, JSON.stringify({ ...current, full: true }))
-        return onPlay(current.mode)
-      }
-      const next = action === 'rotate' && current ? createRoom(current.mode, current) : createRoom(choice)
-      localStorage.setItem(key, JSON.stringify(next))
-      setRoom(next)
-      setNow(Date.now())
-      if (action === 'rotate') setMessage('New code and link ready. Old invites are disabled.')
-    }
     try {
-      if (navigator.locks) await navigator.locks.request(key, apply)
-      else apply()
+      await request(waiting, 'leave')
+      remember(null)
+      onClose()
     } catch {
-      setMessage('Room storage unavailable. Choose Join room and try PLAYZZ.')
+      warn('Could not close the room. Please retry.')
     } finally {
-      pending.current = false
+      running.current = false
       setBusy(false)
     }
   }
-
   return (
     <section className="rooms">
-      <h2>{host ? (match ? 'Your room' : 'Create room') : 'Join room'}</h2>
+      <h2>{waiting ? 'Your room' : restoring ? 'Reconnecting' : join ? 'Join room' : 'Create room'}</h2>
       <div className="room-tag">
-        <Users size={16} /> Anime · 2 seats · Local demo
+        <Users size={16} />
+        Two players · Live bids
       </div>
-      {host && !match && (
+      {error && <p role="alert">{error}</p>}
+      {waiting ? (
         <>
-          <div className="room-split" role="group" aria-label="Game mode">
+          <div className="room-info">
+            <span>{title(chosen)}</span>
+            <span>
+              <Radio size={16} /> Waiting · {Math.floor(seconds / 60)}:
+              {String(seconds % 60).padStart(2, '0')}
+            </span>
+          </div>
+          <p>Send this code or invite link to your opponent. The game starts when they join.</p>
+          <button
+            className="room-code"
+            aria-label={'Copy code ' + waiting.code}
+            onClick={() => copy(waiting.code)}
+          >
+            {waiting.code}
+            <Copy size={18} />
+          </button>
+          <div className="room-split">
+            <button onClick={() => copy(url)}>
+              <Link2 />
+              Copy link
+            </button>
+            <button disabled={busy} onClick={() => connect('rotate')}>
+              <RefreshCw />
+              Rotate
+            </button>
+          </div>
+          {note && <p role="status">{note}</p>}
+          {manual && (
+            <input aria-label="Invitation" value={manual} readOnly onFocus={(e) => e.target.select()} />
+          )}
+          <button className="room-close" disabled={busy} onClick={close}>
+            Close room
+          </button>
+        </>
+      ) : restoring ? (
+        <p>Restoring your seat…</p>
+      ) : join ? (
+        <form
+          className="rooms"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (code.length === 6) void connect('join')
+          }}
+        >
+          <label htmlFor="room-entry">Room code</label>
+          <input
+            id="room-entry"
+            className="room-code"
+            value={code}
+            onChange={(e) => {
+              enter(normalize(e.target.value))
+              warn('')
+            }}
+            maxLength={7}
+            placeholder="ABCDEF"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <p>Join your friend’s arena. Pick either fighter and enter your bid before the clock runs out.</p>
+          <button className="primary" disabled={busy || code.length !== 6}>
+            <DoorOpen />
+            {busy ? 'Joining…' : 'Join room'}
+          </button>
+        </form>
+      ) : (
+        <>
+          <div className="room-split">
             {(['squad', 'duel'] as const).map((m) => (
-              <button key={m} aria-pressed={choice === m} onClick={() => setChoice(m)}>
-                {choice === m && <Check size={16} />}
+              <button key={m} aria-pressed={chosen === m} onClick={() => choose(m)}>
+                {m === chosen && <Check />}
                 {title(m)}
               </button>
             ))}
           </div>
-          <p>
-            Open your invite in another tab of this browser. One room lasts 10 minutes. Matches use a
-            computer opponent.
-          </p>
-          <button className="primary" disabled={busy} onClick={() => act('create')}>
-            <DoorOpen />
-            Create room
+          <p>Invite one friend to bid from another device. Both players use the same 16 fighters.</p>
+          <button className="primary" disabled={busy} onClick={() => connect('create')}>
+            <Users />
+            {busy ? 'Connecting…' : 'Create room'}
+          </button>
+          <button className="secondary" disabled={busy} onClick={() => onPlay(chosen)}>
+            <Bot />
+            Practice vs computer
           </button>
         </>
-      )}
-      {host && ready && match && (
-        <>
-          <button
-            className="room-code"
-            aria-label={'Copy room code ' + match.code}
-            onClick={() => copy(match.code, 'Code')}
-          >
-            {match.code}
-            <Copy size={18} />
-          </button>
-          <div className="room-split">
-            <button onClick={() => copy(link, 'Invite link')}>
-              <Link2 size={17} />
-              Copy link
-            </button>
-            <button disabled={busy} onClick={() => act('rotate')}>
-              <RefreshCw size={16} />
-              Rotate
-            </button>
-          </div>
-          <p>Preview the link in another tab of this browser. Rotating replaces both the code and link.</p>
-        </>
-      )}
-      {!host && token === null && (
-        <>
-          <label htmlFor="room-entry">Room code</label>
-          <input
-            className="room-code"
-            id="room-entry"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="ABCDEF"
-            value={input}
-            maxLength={20}
-            onChange={(e) => {
-              setMessage('')
-              setInput(e.target.value.toUpperCase())
-            }}
-          />
-          {!ready && !unavailable && (
-            <>
-              <p>Use a six-character code created in this browser, or try a demo.</p>
-              <div className="room-demos">
-                {demos.map((d, index) => (
-                  <button key={d} onClick={() => setInput(d)}>
-                    {['Open', 'Full', 'Expired'][index]}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </>
-      )}
-      {unavailable && (
-        <>
-          <p role="alert">
-            {full
-              ? 'Room full. Both seats have been taken.'
-              : expired
-                ? 'Room expired. Start with a fresh code.'
-                : 'Room unavailable. Check the latest code or invite in this browser.'}
-          </p>
-          {!host && (
-            <button
-              className="secondary"
-              onClick={() => {
-                setToken(null)
-                setInput('')
-                setMessage('')
-              }}
-            >
-              Try another code
-            </button>
-          )}
-        </>
-      )}
-      {message && <p role="status">{message}</p>}
-      {manual && (
-        <input
-          aria-label="Copy invitation manually"
-          readOnly
-          value={manual}
-          onFocus={(e) => e.target.select()}
-        />
-      )}
-      {ready && (
-        <>
-          <div className="room-info">
-            <span>
-              <Swords size={16} />
-              {title(match?.mode ?? mode)}
-            </span>
-            {match && (
-              <span>
-                <Clock3 size={16} />
-                {countdown(expiresIn)}
-              </span>
-            )}
-          </div>
-          {!host && <p>One seat open. Joining starts a local game against the computer.</p>}
-          <button className="primary" disabled={busy} onClick={() => act('play')}>
-            <Bot size={20} />
-            {host ? 'Play computer' : 'Join room'}
-          </button>
-        </>
-      )}
-      {host && match && (
-        <button className="room-close" disabled={busy} onClick={() => act('close')}>
-          Close room
-        </button>
       )}
     </section>
   )

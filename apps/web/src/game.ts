@@ -1,16 +1,13 @@
 import { activates, fighters, type Ability } from './fighters.ts'
 
-/** Browser-only simulation. The caller supplies a monotonic timeline and a seed.
- * This object contains both seats' cards and must never be a multiplayer DTO. */
+/** Pure match state for the practice clock and live room server. Never send
+ * the seed, future pairs or unrevealed rival stats in a public projection. */
 export type Mode = 'squad' | 'duel'
 export type Seat = 0 | 1
 type Pair<T> = [T, T]
-export type Phase = 'cue' | 'open' | 'sealed' | 'flip' | 'review' | 'reveal' | 'finished' | 'walkover'
+export type Phase = 'cue' | 'open' | 'flip' | 'review' | 'reveal' | 'finished' | 'walkover'
 export type Bid = { side: Seat; amount: number }
-export type Action =
-  | { type: 'raise'; amount: number }
-  | { type: 'pass' | 'ready' | 'skip' }
-  | ({ type: 'lock' } & Bid)
+export type Action = ({ type: 'bid' } & Bid) | { type: 'ready' | 'skip' }
 export type Card = {
   id: number
   stats: number[]
@@ -31,7 +28,7 @@ export type Result = {
   totals: Pair<number>
   clashes: Pair<Score>[]
   mvp: number | null
-  bargain: Pair<number>
+  bargain: Pair<number | null>
 }
 export type Game = {
   mode: Mode
@@ -40,25 +37,34 @@ export type Game = {
   round: number
   pairs: Pair<Card>[]
   wallets: Pair<number>
-  awards: Pair<Card[]>
+  awards: Pair<(Card | null)[]>
   paid: Pair<number[]>
-  first: Seat
-  holder: Seat
-  price: number
+  humanMatch: boolean
+  bids: Pair<Bid | null>
+  played: Pair<boolean>
+  ready: Pair<boolean>
+  skipped: Pair<boolean>
   started: number
   deadline: number
   hardEnd: number
   botAt: number | null
-  locks: Pair<Bid | null>
-  participated: boolean
-  viewed: boolean
   result: Result | null
 }
 
 const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0)
 const both = <T>(fn: (seat: Seat) => T): Pair<T> => [fn(0), fn(1)]
-const validAmount = (n: number, wallet: number) =>
-  Number.isInteger(n) && n >= 0 && n <= wallet && n % 5 === 0
+
+/** Keep one coin for each auction still to come. */
+export function maxBid(g: Game, seat: Seat = 0): number {
+  return g.wallets[seat] - (g.pairs.length - g.round - 1)
+}
+
+/** Switching fighters releases a bid, so a previously outbid player can regain the lead. */
+export function leading(g: Game, side: Seat): Seat | null {
+  const [a, b] = g.bids
+  if (a?.side !== side) return b?.side === side ? 1 : null
+  return b?.side === side && b.amount > a.amount ? 1 : 0
+}
 
 // A deterministic generator for local deals. Separate streams keep bot decisions
 // independent of how many draws are needed for the pack.
@@ -103,11 +109,10 @@ export function createGame(
   now: number,
   seed: number,
   size = 16,
-  first?: Seat,
   customCount = 0,
+  humanMatch = false,
 ): Game {
   if (!Number.isInteger(size) || size < 16 || size > 20) throw new RangeError('Use 16–20 cards')
-  const holder = first ?? (random(seed ^ 0x35ac)(2) === 0 ? 0 : 1)
   return {
     mode,
     seed,
@@ -117,16 +122,15 @@ export function createGame(
     wallets: [100, 100],
     awards: [[], []],
     paid: [[], []],
-    first: holder,
-    holder,
-    price: 0,
+    humanMatch,
+    bids: [null, null],
+    played: [false, false],
+    ready: [false, !humanMatch],
+    skipped: [false, !humanMatch],
     started: now,
     deadline: now + 2000,
     hardEnd: now + 2000,
     botAt: null,
-    locks: [null, null],
-    participated: false,
-    viewed: false,
     result: null,
   }
 }
@@ -140,8 +144,9 @@ export function base(card: Card) {
   return Math.floor((30 * power + 20 * defence + 20 * speed + 15 * iq + 15 * durability + 50) / 100)
 }
 
-export function score(card: Card, rival: Card, wallet: number): Score {
-  const earned = activates(card.ability, card.stats, rival.stats)
+export function score(card: Card | null, rival: Card | null, wallet: number): Score {
+  if (!card) return { base: 0, ability: 0, reserve: 0, total: 0, decisive: false }
+  const earned = rival && activates(card.ability, card.stats, rival.stats)
   const ability = earned ? 3 : 0
   const points = base(card)
   const bonus = reserve(wallet)
@@ -151,7 +156,7 @@ export function score(card: Card, rival: Card, wallet: number): Score {
 export function battle({ awards, paid, wallets }: Pick<Game, 'awards' | 'paid' | 'wallets'>): Result {
   const wins: Pair<number> = [0, 0]
   const totals: Pair<number> = [0, 0]
-  const bargain: Pair<number> = [0, 0]
+  const bargain: Pair<number | null> = [null, null]
   const clashes = awards[0].map((_, i) => {
     const scores = both((s) => score(awards[s][i], awards[other(s)][i], wallets[s]))
     for (const seat of [0, 1] as const) {
@@ -160,9 +165,15 @@ export function battle({ awards, paid, wallets }: Pick<Game, 'awards' | 'paid' |
       sc.decisive = Math.sign(margin) !== Math.sign(margin - sc.ability)
       totals[seat] += sc.total
       if (margin > 0) wins[seat]++
+      if (!awards[seat][i]) continue
       const prior = bargain[seat]
-      const priceDiff = paid[seat][i] - paid[seat][prior]
-      if (priceDiff < 0 || (priceDiff === 0 && sc.base > base(awards[seat][prior]))) bargain[seat] = i
+      if (
+        prior === null ||
+        paid[seat][i] < paid[seat][prior] ||
+        (paid[seat][i] === paid[seat][prior] && sc.base > base(awards[seat][prior]!))
+      ) {
+        bargain[seat] = i
+      }
     }
     return scores
   })
@@ -183,84 +194,68 @@ function enter(g: Game, phase: Phase, now: number, duration = 0): Game {
   return { ...g, phase, started: now, deadline: now + duration, hardEnd: now + duration, botAt: null }
 }
 
-function settle(g: Game, now: number, payer = g.holder): Game {
-  const paid = both((s) => (s === payer ? g.price : 0))
-  // A visible opening holder who never got a turn still participated.
-  const noTurn = g.mode === 'squad' && g.holder === 0 && g.price === 0
+function settle(g: Game, now: number): Game {
+  const won = both((s) => {
+    const bid = g.bids[s]
+    return bid && leading(g, bid.side) === s ? bid : null
+  })
+  const paid = both((s) => won[s]?.amount ?? 0)
   return {
-    ...enter(g, 'flip', now, 2000),
-    participated: g.participated || (noTurn && g.viewed),
+    ...enter(g, 'flip', now, 2500),
     wallets: both((s) => g.wallets[s] - paid[s]),
     paid: both((s) => [...g.paid[s], paid[s]]),
-    awards: both((s) => [...g.awards[s], g.pairs[g.round][s === g.holder ? 0 : 1]]),
+    awards: both((s) => {
+      const bid = won[s]
+      return [...g.awards[s], bid ? g.pairs[g.round][bid.side] : null]
+    }),
   }
-}
-
-function resolveDuel(g: Game, now: number): Game {
-  const locks = both((s) => g.locks[s] ?? { side: s === 0 ? g.first : other(g.first), amount: 0 })
-  const [a, b] = locks
-  if (a.side !== b.side) return settle({ ...g, locks, holder: a.side, price: 0 }, now)
-  const priority = a.side === 0 ? g.first : other(g.first)
-  const winner = a.amount === b.amount ? priority : a.amount > b.amount ? 0 : 1
-  // Holder always refers to the left side. In Duel the payer can win either.
-  const holder = a.side === 0 ? winner : other(winner)
-  return settle({ ...g, locks, holder, price: locks[winner].amount }, now, winner)
-}
-
-// The bot's budget and reaction speed depend only on its strategy seed,
-// auction number, public price, and its own wallet.
-function botTime(g: Game, now: number) {
-  return now + 1600 + random(g.seed ^ 0xa920 ^ (g.round << 8) ^ g.price)(601)
-}
-
-function botMove({ seed, mode, round, wallets, price }: Game): Action {
-  const strategy = random(seed ^ 0xca5e ^ (round << 12))
-  if (mode === 'duel') {
-    return { type: 'lock', side: strategy(2) === 0 ? 0 : 1, amount: (strategy(15) + 3) * 5 }
-  }
-  const ceiling = Math.min(wallets[1], strategy(11) * 5)
-  if (price >= ceiling) return { type: 'pass' }
-  return { type: 'raise', amount: Math.min(ceiling, price + 5 * (strategy(3) + 1)) }
 }
 
 function open(g: Game, round: number, now: number): Game {
-  const duel = g.mode === 'duel'
-  const holder = round % 2 ? other(g.first) : g.first
-  const next = { ...enter(g, duel ? 'sealed' : 'open', now, 10000), round, holder, price: 0, viewed: false }
-  if (!duel && !next.wallets[other(holder)]) return settle(next, now)
   return {
-    ...next,
-    hardEnd: now + (duel ? 10000 : 14000),
-    botAt: duel || holder === 0 ? botTime(next, now) : null,
+    ...enter(g, 'open', now, 16000),
+    round,
+    bids: [null, null],
+    hardEnd: now + 24000,
+    botAt: g.humanMatch ? null : now + 3000,
   }
 }
 
 function reveal(g: Game, now: number): Game {
-  if (!g.participated) return enter(g, 'walkover', now)
+  if (!g.played.every(Boolean)) return enter(g, 'walkover', now)
   return { ...enter(g, 'reveal', now, 7000), result: battle(g) }
 }
 
-function move(g: Game, action: Action, now: number, seat: Seat): Game {
-  const participated = g.participated || seat === 0
-  if (g.phase === 'sealed' && action.type === 'lock' && g.locks[seat] === null) {
-    const { side, amount } = action
-    if ((side !== 0 && side !== 1) || !validAmount(amount, g.wallets[seat])) return g
-    const locks = both((s) => (s === seat ? { side, amount } : g.locks[s]))
-    const next = { ...g, locks, participated, botAt: seat === 1 ? null : g.botAt }
-    return locks[0] && locks[1] ? resolveDuel(next, now) : next
+// Practice strategy uses only the public bid, a seeded preference and the bot's budget.
+function botMove(g: Game): Bid {
+  const strategy = random(g.seed ^ 0xca5e ^ (g.round << 12))
+  const budget = maxBid(g, 1)
+  const ceiling = Math.min(budget, g.mode === 'duel' ? 46 + strategy(39) : 23 + strategy(19))
+  const rival = g.bids[0]
+  if (rival && rival.amount < ceiling) {
+    return { side: rival.side, amount: Math.min(ceiling, rival.amount + 1 + strategy(9)) }
   }
-  if (g.phase === 'open' && seat !== g.holder) {
-    if (action.type === 'pass') return settle({ ...g, participated }, now)
-    if (action.type !== 'raise' || !validAmount(action.amount, g.wallets[seat]) || action.amount <= g.price)
-      return g
-    const deadline = Math.min(g.hardEnd, Math.max(g.deadline, now + 2000))
-    const next = { ...g, holder: seat, price: action.amount, deadline, participated }
-    if (g.wallets[other(seat)] < action.amount + 5) return settle(next, now)
-    return { ...next, botAt: seat === 0 ? botTime(next, now) : null }
+  const side = rival ? other(rival.side) : strategy(2) === 0 ? 0 : 1
+  return { side, amount: Math.min(budget, 4 + strategy(13)) }
+}
+
+function placeBid(g: Game, { side, amount }: Bid, now: number, seat: Seat): Game {
+  if (side !== 0 && side !== 1) return g
+  if (!Number.isInteger(amount) || amount < 1 || amount > maxBid(g, seat)) return g
+  const leader = leading(g, side)
+  if (leader !== null && amount <= g.bids[leader]!.amount) return g
+
+  const next: Game = {
+    ...g,
+    bids: both((s) => (s === seat ? { side, amount } : g.bids[s])),
+    played: both((s) => s === seat || g.played[s]),
+    deadline: Math.min(g.hardEnd, Math.max(g.deadline, now + 4000)),
+    botAt: null,
   }
-  if (g.phase === 'review' && action.type === 'ready') return reveal(g, now)
-  if (g.phase === 'reveal' && action.type === 'skip') return enter(g, 'finished', now)
-  return g
+  if (!g.humanMatch && seat === 0 && (!g.bids[1] || g.bids[1].side === side)) {
+    next.botAt = now + 1500 + random(g.seed ^ g.round ^ amount)(501)
+  }
+  return next
 }
 
 function expire(g: Game): Game {
@@ -270,8 +265,6 @@ function expire(g: Game): Game {
       return open(g, 0, now)
     case 'open':
       return settle(g, now)
-    case 'sealed':
-      return resolveDuel(g, now)
     case 'flip':
       return g.round + 1 < g.pairs.length ? open(g, g.round + 1, now) : enter(g, 'review', now, 3000)
     case 'review':
@@ -283,25 +276,38 @@ function expire(g: Game): Game {
   }
 }
 
-/** Process missed events in clock order. At exact equality timeout wins. */
-export function advance(game: Game, now: number, visible = true): Game {
+/** Process elapsed deadlines in order, including when resuming a sleeping tab.
+ * A bid at the exact close is too late. */
+export function advance(game: Game, now: number): Game {
   let g = game
   while (g.phase !== 'finished' && g.phase !== 'walkover') {
-    const robot = g.botAt !== null && g.botAt < g.deadline
-    const due = robot ? g.botAt! : g.deadline
-    if (now < due) break
-    g = robot ? move(g, botMove(g), due, 1) : expire(g)
-  }
-  if (visible && !g.viewed && g.phase === 'open' && g.holder === 0 && !g.price && now >= g.started + 1000) {
-    return { ...g, viewed: true }
+    if (g.botAt !== null && g.botAt < g.deadline && g.botAt <= now) {
+      const at = g.botAt
+      g = placeBid({ ...g, botAt: null }, botMove(g), at, 1)
+    } else if (g.deadline <= now) {
+      g = expire(g)
+    } else {
+      break
+    }
   }
   return g
 }
 
 export function act(game: Game, action: Action, now: number, seat: Seat = 0): Game {
-  if (now < game.started) return game
+  if (now < game.started || (seat !== 0 && seat !== 1)) return game
   const g = advance(game, now)
-  // An expired command must never become a bid on another round or turn.
-  if (g.phase !== game.phase || g.round !== game.round || g.holder !== game.holder) return g
-  return move(g, action, now, seat)
+  // Never carry an expired command over into the next auction.
+  if (g.phase !== game.phase || g.round !== game.round) return g
+  if (g.phase === 'open' && action.type === 'bid') return placeBid(g, action, now, seat)
+  if (g.phase === 'review' && action.type === 'ready' && !g.ready[seat]) {
+    const ready = both((s) => s === seat || g.ready[s])
+    const next = { ...g, ready }
+    return ready.every(Boolean) ? reveal(next, now) : next
+  }
+  if (g.phase === 'reveal' && action.type === 'skip' && !g.skipped[seat]) {
+    const skipped = both((s) => s === seat || g.skipped[s])
+    const next = { ...g, skipped }
+    return skipped.every(Boolean) ? enter(next, 'finished', now) : next
+  }
+  return g
 }

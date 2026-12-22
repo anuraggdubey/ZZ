@@ -1,0 +1,424 @@
+/* A single burst and impact per clash. Visuals never drive the game clock. */
+.showdown {
+  --burst: #ffda21;
+  position: relative;
+  isolation: isolate;
+}
+.showdown::before {
+  content: '';
+  position: absolute;
+  inset: -3% 0 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at center, color-mix(in srgb, var(--burst) 18%, transparent), transparent 72%),
+    repeating-conic-gradient(from 9deg, #fff1 0 0.5deg, transparent 0.7deg 7deg);
+  mask-image: radial-gradient(ellipse, transparent 15%, #0009 48%, transparent 72%);
+}
+.showdown h1 {
+  text-shadow:
+    0 4px #000,
+    2px 2px 18px #000b;
+}
+.showdown .empty-slot {
+  width: 100%;
+  aspect-ratio: 3/4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(-55deg, #1d1f27 0 6px, #191b22 6px 12px);
+  color: #bdbec7;
+  font: 16px var(--display);
+  text-transform: uppercase;
+  border: 1px dashed #565968;
+  border-radius: 10px;
+}
+.showdown .missed {
+  display: grid;
+  grid-template-columns: minmax(90px, 33%) minmax(0, 1fr);
+  align-items: center;
+  gap: 5%;
+  text-align: left;
+  padding: 14px;
+  background: #25171e;
+  border: 1px solid #ff777538;
+  border-radius: 12px;
+}
+.missed strong {
+  color: #ff927e;
+  font: clamp(20px, 6vw, 30px) var(--display);
+  text-transform: uppercase;
+}
+.showdown.flip:has(.missed) {
+  --burst: #ff5b42;
+}
+.showdown.flip .private .face {
+  border-color: var(--yellow);
+  box-shadow: 0 4px 18px #ffda2126;
+}
+.showdown .private .stats {
+  padding-left: 4px;
+}
+.showdown .private .stat i {
+  transform-origin: 0 50%;
+  animation: fill-bar 0.45s ease 0.16s backwards;
+}
+.showdown p.sale {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 650;
+  color: #e1e1ec;
+}
+.review-cards .vacant {
+  width: 32%;
+}
+.review-cards > * {
+  min-width: 0;
+  align-self: flex-start;
+  animation: card-drop 0.35s ease-out backwards;
+}
+.review-cards > :nth-child(2) {
+  animation-delay: 80ms;
+}
+.review-cards > :nth-child(3) {
+  animation-delay: 160ms;
+}
+.showdown .rival-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 12px 4px;
+  margin: 14px 0;
+  color: var(--muted);
+  border-block: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.rival-line b {
+  color: white;
+}
+.showdown.review .primary {
+  min-width: 64%;
+}
+.showdown.battle {
+  --burst: #ffa611;
+}
+.clash-splash {
+  position: relative;
+}
+.clash-splash h1 {
+  animation: headline-slam 0.22s 0.62s backwards;
+}
+.clash-splash .clash {
+  --kick: 1;
+  isolation: isolate;
+}
+.clash-splash .clash > div {
+  animation: fighter-entry 0.52s cubic-bezier(0.15, 0.9, 0.15, 1) backwards;
+}
+.clash-splash .clash > div:nth-child(2) {
+  --kick: -1;
+}
+.clash-splash .clash > span {
+  font-size: clamp(25px, 8vw, 37px);
+  padding: 7px;
+  background: var(--yellow);
+  color: #100f10;
+  text-shadow: none;
+  outline: 4px solid #0c0d11;
+  line-height: 1;
+  animation: vs-badge 0.22s 0.25s backwards;
+}
+.clash-splash .clash:after {
+  content: '';
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  width: 40%;
+  height: 100%;
+  pointer-events: none;
+  background: #fff3b0;
+  clip-path: polygon(100% 0, 57% 45%, 72% 45%, 0 100%, 45% 52%, 30% 52%);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation: lightning-cut 0.33s 0.4s;
+}
+.clash-splash .clash .face {
+  transition: none;
+}
+.clash-splash .won .face {
+  animation: power-up 0.54s 0.53s backwards;
+}
+.clash-splash .lost .face {
+  filter: saturate(0.55) brightness(0.85);
+  animation: knockback 0.34s ease-in-out 0.52s backwards;
+}
+.clash-splash .clash b {
+  font-size: clamp(36px, 11vw, 56px);
+  line-height: 1.25;
+  margin-top: 4px;
+  animation: card-drop 0.35s 0.4s backwards;
+}
+.clash-splash .clash small {
+  display: block;
+  font-size: clamp(11px, 3vw, 13px);
+  animation: card-drop 0.22s 0.54s backwards;
+}
+.clash-splash .triggered {
+  display: inline-block;
+  animation: headline-slam 0.28s 0.7s backwards;
+}
+.showdown.finish::before {
+  inset: -2% 0 auto;
+  height: 240px;
+}
+.showdown.finish h1 {
+  animation: headline-slam 0.34s ease-out;
+}
+.finish-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: 14px 12px;
+  background:
+    repeating-linear-gradient(-57deg, transparent 0 6px, #fff1 6px 8px),
+    linear-gradient(110deg, #15161e 30%, #4e4012);
+}
+.finish-banner:has(img) {
+  text-align: left;
+}
+.finish-banner:has(img) .kicker {
+  justify-content: flex-start;
+}
+.finish-banner img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  object-fit: cover;
+  width: 46%;
+  height: 100%;
+  object-position: 50% 38%;
+  z-index: -1;
+  mask-image: linear-gradient(110deg, transparent 14%, #000 50%);
+  animation: portrait-entry 0.54s ease-out;
+}
+.finish-banner img[src='/art/7.webp'] {
+  object-position: 50% 12%;
+}
+.showdown.finish .finish-banner h1 {
+  font-size: clamp(33px, 10.3vw, 60px);
+  margin: 8px 0 0;
+}
+@keyframes portrait-entry {
+  from {
+    transform: translateX(35%);
+    opacity: 0;
+  }
+}
+.showdown.finish .versus-row {
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  animation: card-drop 0.32s ease-out backwards;
+}
+.showdown.finish .versus-row > div {
+  padding: 6px;
+  background: #181a21;
+  border-radius: 8px;
+}
+.showdown.finish .versus-row .round-won {
+  background: linear-gradient(100deg, #191b22, #302a14);
+}
+.showdown.finish .versus-row > div:nth-child(2).round-won {
+  background: linear-gradient(-100deg, #191b22, #302a14);
+}
+.showdown .versus-row svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.showdown .score-label {
+  margin-bottom: 6px;
+}
+.showdown .details-row .stats {
+  font-size: 13px;
+}
+.showdown.finish .details-row > div > strong {
+  font-size: 14px;
+}
+@keyframes fill-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes card-drop {
+  from {
+    transform: translateY(-14px) scale(0.94);
+    opacity: 0;
+  }
+  80% {
+    transform: translateY(2px) scale(1.02);
+  }
+}
+@keyframes fighter-entry {
+  0% {
+    transform: translateX(calc(-10% * var(--kick))) scale(0.65) rotate(calc(-12deg * var(--kick)));
+    opacity: 0;
+  }
+  72% {
+    transform: translateX(calc(-3% * var(--kick))) scale(0.97) rotate(calc(-5deg * var(--kick)));
+  }
+  90% {
+    transform: translateX(calc(4% * var(--kick))) scale(1.03);
+  }
+}
+@keyframes lightning-cut {
+  0% {
+    transform: translate(-36%, -72%) scale(0.75);
+    opacity: 0;
+  }
+  36% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-67%, -24%) scale(1.1);
+    opacity: 0;
+  }
+}
+@keyframes power-up {
+  0% {
+    border-color: var(--line);
+    box-shadow: none;
+  }
+  50% {
+    box-shadow: 0 0 24px #ffda2177;
+    transform: scale(1.05);
+  }
+}
+@keyframes knockback {
+  0% {
+    filter: none;
+  }
+  45% {
+    transform: translateX(calc(-3% * var(--kick))) rotate(calc(4deg * var(--kick)));
+  }
+}
+@keyframes vs-badge {
+  from {
+    transform: translate(-50%, -50%) skew(-9deg) scale(2);
+    opacity: 0;
+  }
+}
+@keyframes headline-slam {
+  from {
+    transform: skew(-8deg) scale(0.65);
+    opacity: 0;
+  }
+  70% {
+    transform: skew(-8deg) scale(1.06);
+  }
+}
+@media (max-width: 375px), (max-height: 670px) {
+  .showdown .stats strong {
+    font-size: 12px;
+  }
+  .showdown .stats small {
+    font-size: 11px;
+  }
+  .showdown .rival-line {
+    margin: 8px 0;
+    padding: 8px 0;
+  }
+  .showdown .review-cards small {
+    font-size: 11px;
+  }
+  .showdown.finish .score-label {
+    margin-top: 12px;
+  }
+  .showdown.finish .versus-row {
+    padding-block: 2px;
+  }
+  .showdown.finish .versus-row > div {
+    padding: 5px;
+  }
+  .showdown.finish p {
+    margin: 8px 0;
+  }
+  .showdown.finish details {
+    margin-bottom: 6px;
+  }
+  .showdown.finish summary {
+    padding: 12px 0;
+  }
+}
+@media (max-width: 345px) {
+  .showdown.finish .versus-row img {
+    width: 26px;
+  }
+  .showdown.finish .versus-row span {
+    font-size: 11px;
+  }
+  .showdown.finish .versus-row b {
+    font-size: 18px;
+  }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .showdown .finish-banner {
+    padding: 7px 10px;
+  }
+  .showdown h1 {
+    margin: 8px 0;
+  }
+  .showdown .clash {
+    max-width: min(100%, 49vh);
+    margin: 8px auto 4px;
+  }
+  .showdown .clash b {
+    font-size: 32px;
+  }
+  .showdown.finish .row + .row {
+    margin-top: 0;
+  }
+  .showdown.finish .score-label {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .showdown .private,
+  .showdown .missed {
+    max-width: 390px;
+    grid-template-columns: 116px auto;
+  }
+  .showdown .missed {
+    margin: auto;
+  }
+  .showdown .review-cards > * {
+    width: 88px;
+  }
+  .showdown h1 {
+    font-size: 28px;
+    margin: 6px 0;
+  }
+  .clash-splash .clash > div {
+    width: 110px;
+  }
+  .clash-splash .clash .face {
+    width: 100%;
+  }
+  .clash-splash .clash b {
+    font-size: 24px;
+  }
+  .clash-splash .clash small {
+    font-size: 10px;
+  }
+  .clash-splash .clash {
+    margin-bottom: 4px;
+    gap: 40px;
+  }
+  .clash-splash .clash > span {
+    font-size: 20px;
+  }
+}

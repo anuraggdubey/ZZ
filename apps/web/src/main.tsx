@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
@@ -12,12 +12,11 @@ import {
   History,
   Layers3,
   Swords,
-  UserPlus,
+  Users,
   Volume2,
   VolumeX,
   Zap,
   Bot,
-  X,
   Check,
 } from 'lucide-react'
 import '@fontsource/anton/latin-400.css'
@@ -27,10 +26,11 @@ import { Library, Deck, Face, original, type Portrait } from './Deck'
 import { Modal, historyRows, storeKey, title, sound } from './shared'
 import type { Mode } from './game'
 import Rooms from './Rooms'
+import { remember, resume, type Session } from './live'
 import Match from './Match'
 import FighterGuide from './FighterGuide'
 
-type Panel = 'help' | 'mode' | 'join' | 'create' | 'preview' | 'search'
+type Panel = 'help' | 'mode' | 'join' | 'create' | 'preview' | 'resume'
 type Page = 'Play' | 'Deck' | 'History'
 const invite = () => location.hash.startsWith('#invite=')
 const pages = { Play: Gamepad2, Deck: Layers3, History }
@@ -38,9 +38,9 @@ const pages = { Play: Gamepad2, Deck: Layers3, History }
 function App() {
   const [page, visit] = useState<Page>('Play')
   const [mode, choose] = useState<Mode>('squad')
-  const [squadStarts, count] = useState(0)
+  const [room, bind] = useState<Session | undefined>()
   const [game, play] = useState<Mode | null>(null)
-  const [panel, show] = useState<Panel | null>(invite() ? 'join' : null)
+  const [panel, show] = useState<Panel | null>(invite() ? 'join' : resume() ? 'resume' : null)
   const [enabled, mute] = useState(false)
   const [deck, update] = useState(original)
   const [selected, select] = useState(0)
@@ -54,10 +54,10 @@ function App() {
     deck.filter((c) => c.src.startsWith('blob:')).forEach((c) => URL.revokeObjectURL(c.src))
     update(cards)
   }
-  const start = (m: Mode) => {
+  const start = (m: Mode, seat?: Session) => {
     close()
     choose(m)
-    if (m === 'squad') count((n) => n + 1)
+    bind(seat)
     play(m)
     window.scrollTo(0, 0)
   }
@@ -70,7 +70,7 @@ function App() {
     return () => window.removeEventListener('hashchange', read)
   }, [game])
   return (
-    <Deck.Provider value={deck}>
+    <Deck.Provider value={game && room ? original : deck}>
       <div
         onClickCapture={(e) => {
           if (enabled && (e.target as Element).closest('button')) sound()
@@ -78,17 +78,25 @@ function App() {
       >
         {game ? (
           <Match
-            firstPlay={squadStarts === 1}
+            room={room}
+            newRoom={() => {
+              remember(null)
+              play(null)
+              visit('Play')
+              show('create')
+            }}
             mode={game}
             audio={enabled}
             exit={() => {
+              if (room) remember(null)
               play(null)
               visit('Play')
             }}
             next={() => {
+              if (room) remember(null)
               play(null)
               visit('Play')
-              show('search')
+              show('create')
             }}
           />
         ) : (
@@ -153,17 +161,17 @@ function App() {
                       </h1>
                       <div className="numbers">
                         <Gavel />
-                        {squad ? '3 auctions' : '1 sealed bid'}
+                        {squad ? '3 auctions' : '1 auction'}
                         <b />
                         <Swords />
                         {squad ? '3 clashes' : '1 clash'}
                         <b />
                         <Clock3 />
-                        {squad ? '~60s' : '~25s'}
+                        {squad ? '~70s' : '~30s'}
                       </div>
                       <div className="actions">
-                        <button className="primary" onClick={() => show('search')}>
-                          <Zap fill="currentColor" /> Quick Play
+                        <button className="primary" onClick={() => show(resume() ? 'resume' : 'create')}>
+                          <Zap fill="currentColor" /> {resume() ? 'Resume' : 'Play a friend'}
                         </button>
                         <button className="secondary" onClick={() => show('mode')}>
                           <ArrowLeftRight />
@@ -173,10 +181,10 @@ function App() {
                     </div>
                   </section>
                   <div className="room-links">
-                    <button onClick={() => show('create')}>
-                      <UserPlus />
+                    <button onClick={() => start(mode)}>
+                      <Bot />
                       <span>
-                        Create room<small>Start a private match</small>
+                        Practice<small>Play against the computer</small>
                       </span>
                       <ChevronRight />
                     </button>
@@ -230,15 +238,15 @@ function App() {
                         <span>
                           {title(m)}
                           <small>
-                            {m === 'squad' ? '3 live auctions · ~60 seconds' : '1 sealed bid · ~25 seconds'}
+                            {m === 'squad'
+                              ? '3 live auctions · ~70 seconds'
+                              : '1 live auction · ~30 seconds'}
                           </small>
                         </span>
                         {m === mode ? <Check /> : <ChevronRight />}
                       </button>
                     ))}
                   </>
-                ) : panel === 'search' ? (
-                  <Search mode={mode} start={start} close={close} />
                 ) : (
                   <Rooms mode={mode} kind={panel} onPlay={start} onClose={close} />
                 )}
@@ -251,48 +259,6 @@ function App() {
   )
 }
 
-function Search({ mode, start, close }: { mode: Mode; start: (m: Mode) => void; close: () => void }) {
-  const deck = useContext(Deck)
-  const [at, restart] = useState(Date.now)
-  const [sec, set] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => set(Math.floor((Date.now() - at) / 1000)), 200)
-    return () => clearInterval(timer)
-  }, [at])
-  return (
-    <div className="search">
-      <h2>{title(mode)}</h2>
-      <div className="versus">
-        <img src={deck[0].src} alt="" />
-        <span>VS</span>
-        <Bot size={54} />
-      </div>
-      <h3 aria-live="polite">{sec < 5 ? 'Searching…' : sec < 60 ? 'Computer ready' : 'Search expired'}</h3>
-      <p>
-        Anime Arena · {sec}s<br />
-        Local demo. Human pairing is offline.
-      </p>
-      {sec < 60 ? (
-        <button className="primary" disabled={sec < 5} onClick={() => start(mode)}>
-          {sec < 5 ? 'Computer offer in ' + (5 - sec) + 's' : 'Play computer now'}
-        </button>
-      ) : (
-        <button
-          className="primary"
-          onClick={() => {
-            restart(Date.now())
-            set(0)
-          }}
-        >
-          Retry
-        </button>
-      )}
-      <button className="bare" onClick={close}>
-        <X /> Cancel
-      </button>
-    </div>
-  )
-}
 function Recent({ back }: { back: () => void }) {
   const [rows, set] = useState(historyRows)
   return (
@@ -321,7 +287,9 @@ function Recent({ back }: { back: () => void }) {
               <Bot />
               <span>
                 {title(r.mode)}
-                <small>{new Date(r.when).toLocaleString()} · Computer</small>
+                <small>
+                  {new Date(r.when).toLocaleString()} · {r.live ? 'Friend' : 'Computer'}
+                </small>
               </span>
               {r.outcome} {r.score}
             </div>
@@ -342,15 +310,20 @@ function Rules() {
   return (
     <>
       <h2>How to play</h2>
-      <h3>Start with 100 coins</h3>
+      <h3>Pick your fighter</h3>
       <p>
-        In Squad War, bid to take the left card or take the right one free. Only the last leader pays. If
-        you lead, wait for the computer to raise or pass.
+        Tap either fighter, type a whole number of coins and place your bid. You both start with 100. Squad
+        War saves one coin for each later round.
       </p>
-      <h3>Choose in secret</h3>
+      <h3>Watch your rival</h3>
       <p>
-        In Duel, pick a card and lock one bid. Different picks are free. If both want the same card, the
-        higher bid pays. Equal bids go to the marked owner.
+        Both bids appear under the fighters. A crown marks the leader. If you’re outbid, raise or switch.
+        Switching releases your old bid.
+      </p>
+      <h3>Beat the clock</h3>
+      <p>
+        When time runs out, only the highest bidder on each fighter pays. If you’re outbid or skip bidding,
+        you have no fighter for that clash. Late bids can extend the auction up to 24 seconds.
       </p>
       <h3>Flip and fight</h3>
       <p>
@@ -361,7 +334,7 @@ function Rules() {
         Win more clashes to win the match. Ties go to total points, then remaining coins. If both are equal,
         it’s a draw.
       </p>
-      <small>Local prototype · Matches use a computer opponent and fictional game values.</small>
+      <small>Play a friend in a room or practice against the computer. All stats are game values.</small>
     </>
   )
 }

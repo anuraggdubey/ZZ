@@ -6,14 +6,10 @@
 }
 .arena-top,
 .wallets,
-.round,
 .wallets span,
 .wallets b,
 .bench,
 .bench > div,
-.free,
-.leading,
-.amount,
 .stat,
 .stats strong,
 .versus-row > div {
@@ -22,7 +18,6 @@
 }
 .arena-top,
 .wallets,
-.round,
 .stat,
 .bench {
   justify-content: space-between;
@@ -94,9 +89,6 @@
 .arena section {
   margin-top: 26px;
 }
-.round {
-  font-weight: 750;
-}
 .arena .kicker {
   justify-content: center;
 }
@@ -123,60 +115,8 @@
 .private .face strong {
   font-size: clamp(19px, 5.8vw, 32px);
 }
-.pair button.tile {
-  position: relative;
-}
-.pair .tile:disabled {
-  opacity: 1;
-}
-.pair .tile > svg {
-  position: absolute;
-  background: var(--yellow);
-  color: black;
-  padding: 3px;
-  width: 27px;
-  height: 27px;
-  bottom: -9px;
-  right: 10%;
-  border-radius: 50%;
-}
 .arena p {
   margin: 14px 0;
-}
-.controls .row .secondary,
-.controls .row .primary {
-  padding: 10px;
-  font-size: clamp(16px, 4vw, 20px);
-}
-.free,
-.leading {
-  width: 100%;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px;
-  font-weight: 750;
-  margin: 7px auto;
-  color: var(--yellow);
-}
-.free:hover {
-  text-decoration: underline;
-}
-.leading {
-  border: 1px dashed #ffe65580;
-  border-radius: 10px;
-  min-height: 66px;
-}
-.amount {
-  gap: 14px;
-  font-size: 14px;
-}
-.amount input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  accent-color: var(--yellow);
-  margin: 0;
-  cursor: pointer;
 }
 .wide {
   width: 100%;
@@ -425,16 +365,12 @@
   .arena .kicker {
     font-size: 11px;
   }
-  .round {
-    font-size: 14px;
-  }
   .arena .secondary,
   .arena .primary {
     font-size: 16px;
     padding: 9px;
     min-height: 45px;
   }
-  .controls .row,
   .private {
     gap: 6px;
   }
@@ -477,14 +413,6 @@
   .arena-top span {
     visibility: hidden;
   }
-  .arena section:has(.round) {
-    display: grid;
-    grid-template-columns: 43% auto;
-    gap: 6px 16px;
-  }
-  .round {
-    grid-column: 1/-1;
-  }
   .pair {
     grid-row: 2/6;
     margin: 4px auto;
@@ -493,9 +421,6 @@
   }
   .arena p {
     margin: 4px 0;
-  }
-  .controls .row button {
-    padding: 5px !important;
   }
   .clash {
     display: flex;

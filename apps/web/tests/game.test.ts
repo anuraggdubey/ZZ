@@ -1,76 +1,194 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { act, advance, base, battle, createGame, reserve, type Card, type Game, type Seat } from '../src/game.ts'
+import {
+  act,
+  advance,
+  base,
+  battle,
+  createGame,
+  leading,
+  maxBid,
+  reserve,
+  type Card,
+  type Game,
+  type Mode,
+  type Seat,
+} from '../src/game.ts'
 
-const raise = (g: Game, amount: number, seat: Seat, elapsed: number) =>
-  act(g, { type: 'raise', amount }, g.started + elapsed, seat)
-const lock = (g: Game, seat: Seat, side: Seat, amount: number) =>
-  act(g, { type: 'lock', side, amount }, g.started + 500, seat)
 const due = (g: Game) => advance(g, g.deadline)
-const card = (id: number, points: number, ability: Card['ability'] = 'Guard'): Card =>
-  ({ id, stats: Array(5).fill(points), rating: points, ability })
+const room = (mode: Mode) => due(createGame(mode, 0, 101, 16, 0, true))
+const bid = (g: Game, seat: Seat, side: Seat, amount: number, elapsed = 500) =>
+  act(g, { type: 'bid', side, amount }, g.started + elapsed, seat)
+const card = (id: number, points: number, ability: Card['ability'] = 'Guard'): Card => ({
+  id,
+  stats: Array(5).fill(points),
+  rating: points,
+  ability,
+})
 
-test('S1 · replay, automatic close, private awards, fixed outcome despite skipping', () => {
-  function play() {
-    let g = createGame('squad', 0, 101, 16, 0)
-    g.pairs = [
-      [card(0, 91, 'Burst'), card(1, 87)],
-      [card(2, 88), { ...card(3, 88), stats: [86, 92, 87, 88, 88] }],
-      [card(4, 84), card(5, 89)],
-    ]
-    g = due(g)
-    g = raise(g, 20, 1, 200)
-    g = raise(g, 45, 0, 400)
-    assert.deepEqual(g.wallets, [100, 100])
-    g = act(g, { type: 'pass' }, g.started + 600, 1)
-    assert.deepEqual(g.wallets, [55, 100])
-    g = due(g)
-    g = raise(g, 15, 0, 200)
-    g = raise(g, 55, 1, 400)
-    assert.equal(g.phase, 'flip')
-    assert.deepEqual(g.wallets, [55, 45])
-    assert.equal(act(g, { type: 'pass' }, g.started + 10), g)
-    g = due(g)
-    g = raise(g, 10, 1, 200)
-    g = raise(g, 40, 0, 400)
-    g = act(g, { type: 'pass' }, g.started + 600, 1)
-    assert.deepEqual(g.wallets, [15, 45])
-    assert.deepEqual(g.paid, [[45, 0, 40], [0, 55, 0]])
-    g = due(g)
-    assert.equal(g.result, null)
-    const reveal = act(g, { type: 'ready' }, g.started + 100)
-    const result = reveal.result!
-    assert.deepEqual(result.clashes.map(pair => pair.map(sc => sc.total)), [[92, 90], [92, 91], [85, 92]])
-    assert.deepEqual(result.wins, [2, 1])
-    assert.deepEqual(result.totals, [269, 273])
-    assert.equal(result.winner, 0)
-    assert.equal(result.decidedBy, 'wins')
-    assert.equal(result.clashes[1][0].decisive, true)
+for (const mode of ['duel', 'squad'] as const) {
+  test(mode + ' · both players see bids and pay only their final winning amounts', () => {
+    const g = room(mode)
+    assert.equal(g.phase, 'open')
+    assert.equal(g.botAt, null)
+    assert.deepEqual(g.bids, [null, null])
+    assert.equal(leading(g, 0), null)
+    assert.equal(leading(g, 1), null)
+    const first = bid(g, 0, 1, 13)
+    const counter = bid(first, 1, 1, 14)
+    assert.equal(leading(counter, 1), 1)
+    assert.deepEqual(counter.bids, [
+      { side: 1, amount: 13 },
+      { side: 1, amount: 14 },
+    ])
+    const higher = bid(counter, 0, 1, 17)
+    assert.equal(leading(higher, 1), 0)
+    const switched = bid(higher, 0, 0, 3)
+    assert.equal(leading(switched, 1), 1)
+    assert.equal(leading(switched, 0), 0)
+    assert.deepEqual(switched.wallets, [100, 100])
+    const raised = bid(switched, 1, 1, 19)
+    assert.equal(leading(raised, 1), 1)
+    assert.equal(advance(raised, raised.deadline - 1).phase, 'open')
+    const settled = due(raised)
+    assert.deepEqual(settled.wallets, [97, 81])
+    assert.deepEqual(settled.paid, [[3], [19]])
+    assert.deepEqual(settled.awards, [[g.pairs[0][0]], [g.pairs[0][1]]])
+    assert.equal(bid(settled, 0, 0, 4), settled)
+  })
+
+  test(mode + ' · an outbid player gets no automatic fighter, refund or reserve points', () => {
+    const open = room(mode)
+    const contested = bid(bid(open, 0, 1, 43), 1, 1, 44)
+    const settled = due(contested)
+    assert.deepEqual(settled.awards, [[null], [open.pairs[0][1]]])
+    assert.deepEqual(settled.wallets, [100, 56])
+    const result = battle(settled)
+    assert.deepEqual(result.wins, [0, 1])
+    assert.deepEqual(result.clashes[0][0], { base: 0, reserve: 0, ability: 0, total: 0, decisive: false })
+    assert.equal(result.clashes[0][1].ability, 0)
+    assert.deepEqual(result.bargain, [null, 0])
     assert.equal(result.mvp, 0)
-    assert.equal(result.bargain[0], 1)
-    const end = act(reveal, { type: 'skip' }, reveal.started + 30)
-    assert.equal(end.phase, 'finished')
-    assert.equal(end.result, due(reveal).result)
-    return end
+  })
+}
+
+test('Squad · preserve a coin for each future round, spend the last coin at the end', () => {
+  let g = room('squad')
+  for (const amount of [98, 1, 1]) {
+    assert.equal(maxBid(g), amount)
+    assert.deepEqual(g.bids, [null, null])
+    assert.equal(bid(g, 0, 0, amount + 1), g)
+    const raised = bid(bid(g, 0, 0, amount), 1, 1, 1)
+    assert.equal(raised.phase, 'open')
+    g = due(due(raised))
   }
-  assert.deepEqual(play(), play())
+  assert.equal(g.phase, 'review')
+  assert.deepEqual(g.wallets, [0, 97])
+  assert.deepEqual(g.paid, [
+    [98, 1, 1],
+    [1, 1, 1],
+  ])
 })
 
-test('S2 · all-in finalizes exactly once, a zero wallet still receives all cards', () => {
-  const before = due(createGame('squad', 0, 49, 16, 0))
-  const g = raise(before, 100, 1, 50)
-  assert.equal(g.phase, 'flip')
-  assert.deepEqual(g.wallets, [100, 0])
-  assert.equal(raise(g, 100, 1, 100), g)
-  const second = due(g)
-  const free = raise(second, 5, 0, 100)
-  assert.equal(free.phase, 'flip')
-  const last = due(free)
-  assert.equal(last.phase, 'flip')
-  assert.deepEqual(last.paid, [[0, 5, 0], [100, 0, 0]])
-  assert.equal(last.awards[1].length, 3)
+test('Reject illegal bids, repeats, lower self bids and ties without mutating state', () => {
+  const g = room('duel')
+  const saved = structuredClone(g)
+  for (const n of [0, -1, 101, 2.5, NaN, Infinity, '3' as unknown as number]) {
+    assert.equal(bid(g, 0, 1, n), g)
+  }
+  assert.equal(bid(g, 0, 2 as Seat, 1), g)
+  assert.equal(bid(g, 2 as Seat, 0, 1), g)
+  const first = bid(g, 0, 1, 97)
+  assert.equal(bid(first, 0, 1, 97), first)
+  assert.equal(bid(first, 0, 1, 45), first)
+  assert.equal(bid(first, 1, 1, 97), first)
+  const raised = bid(first, 1, 1, 100)
+  assert.equal(raised.phase, 'open')
+  assert.equal(maxBid(raised, 1), 100)
+  assert.equal(bid(raised, 0, 1, 99), raised)
+  assert.deepEqual(due(raised).wallets, [100, 0])
+  assert.deepEqual(g, saved)
 })
 
+test('Clock · cue, extension, exact cutoff, hard cap and stale command protection', () => {
+  const cue = createGame('squad', 0, 101, 16, 0, true)
+  assert.equal(bid(cue, 0, 0, 5, 1999), cue)
+  const g = due(cue)
+  assert.equal(g.deadline - g.started, 16000)
+  const first = bid(g, 0, 0, 13, 15000)
+  assert.equal(first.deadline - g.started, 19000)
+  const ended = bid(first, 1, 0, 15, 19000)
+  assert.equal(ended.phase, 'flip')
+  assert.deepEqual(ended.wallets, [87, 100])
+  let second = bid(first, 1, 0, 14, 18999)
+  second = bid(second, 0, 0, 23, 22000)
+  assert.equal(second.deadline - g.started, 24000)
+  assert.equal(bid(second, 1, 0, 25, 24000).phase, 'flip')
+  const next = bid(second, 1, 0, 25, 27000)
+  assert.equal(next.phase, 'open')
+  assert.equal(next.round, 1)
+  assert.deepEqual(next.bids, [null, null])
+  assert.deepEqual(next.wallets, [77, 100])
+  assert.equal(next.started - g.started, 26500)
+})
+
+test('Two human seats must agree before early review and reveal transitions', () => {
+  const review = due(due(bid(bid(room('duel'), 0, 0, 9), 1, 1, 17)))
+  assert.equal(review.phase, 'review')
+  assert.equal(review.deadline - review.started, 3000)
+  const ready = act(review, { type: 'ready' }, review.started, 1)
+  assert.equal(ready.phase, 'review')
+  assert.equal(act(ready, { type: 'ready' }, review.started, 1), ready)
+  const reveal = act(ready, { type: 'ready' }, review.started + 20, 0)
+  assert.equal(reveal.phase, 'reveal')
+  assert.equal(reveal.deadline - reveal.started, 7000)
+  const skip = act(reveal, { type: 'skip' }, reveal.started, 0)
+  assert.equal(skip.phase, 'reveal')
+  assert.equal(act(skip, { type: 'skip' }, skip.started, 1).phase, 'finished')
+  assert.equal(due(skip).result, reveal.result)
+  assert.deepEqual(due(due(review)).result, reveal.result)
+})
+
+test('An empty round scores 0–0, never grants a bargain, and later rounds can still count', () => {
+  const first = due(room('squad'))
+  assert.deepEqual(first.awards, [[null], [null]])
+  const empty = battle(first)
+  assert.deepEqual(empty.totals, [0, 0])
+  assert.equal(empty.mvp, null)
+  const second = bid(bid(due(first), 0, 1, 17), 1, 0, 11)
+  const result = advance(second, 100000).result!
+  assert.deepEqual(result.bargain, [1, 1])
+  assert.equal(result.clashes.length, 3)
+  assert.deepEqual(
+    result.clashes[2].map((s) => s.total),
+    [0, 0],
+  )
+})
+
+test('A seat that never bids triggers a walkover instead of a score', () => {
+  for (const initial of [room('duel'), bid(room('squad'), 0, 1, 25), due(createGame('duel', 0, 12))]) {
+    const end = advance(initial, 100000)
+    assert.equal(end.phase, 'walkover')
+    assert.equal(end.result, null)
+  }
+})
+
+test('Practice opponent opens after 3 seconds or counters a human, and switches over budget', () => {
+  const open = due(createGame('squad', 0, 12))
+  assert.deepEqual(advance(open, open.started + 2999).bids, [null, null])
+  assert.ok(advance(open, open.started + 3000).bids[1])
+  const first = bid(open, 0, 1, 7)
+  const reaction = first.botAt! - open.started - 500
+  assert.ok(reaction >= 1500 && reaction <= 2000)
+  const counter = advance(first, first.botAt!)
+  assert.equal(leading(counter, 1), 1)
+  assert.ok(counter.bids[1]!.amount > 7)
+  const over = bid(counter, 0, 1, 97, 3000)
+  const switched = advance(over, over.botAt!)
+  assert.equal(leading(switched, 1), 0)
+  assert.equal(leading(switched, 0), 1)
+  assert.equal(switched.botAt, null)
+})
 test('S3 · break ties by points, then coins, then draw', () => {
   const a = card(0, 80)
   const b = card(1, 81)
@@ -85,76 +203,18 @@ test('S3 · break ties by points, then coins, then draw', () => {
   assert.equal(tied.winner, null)
   assert.equal(tied.decidedBy, 'draw')
   const points = battle({
-    awards: [[a, card(2, 82), a], [b, a, a]], paid: [[0, 0, 0], [0, 0, 0]], wallets: [100, 100],
+    awards: [
+      [a, card(2, 82), a],
+      [b, a, a],
+    ],
+    paid: [
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
+    wallets: [100, 100],
   })
   assert.equal(points.decidedBy, 'points')
   assert.equal(points.winner, 0)
-})
-
-test('D1–D3 · free split, sealed equal choices, all-in and reversed default priority', () => {
-  const duel = due(createGame('duel', 0, 190, 16, 0))
-  const first = lock(duel, 0, 0, 80)
-  assert.equal(lock(first, 0, 1, 95), first)
-  assert.equal(lock(duel, 0, 0, 42), duel)
-  const split = lock(first, 1, 1, 45)
-  assert.deepEqual(split.wallets, [100, 100])
-  assert.equal(split.awards[0][0], duel.pairs[0][0])
-  const tie = lock(lock(duel, 1, 1, 70), 0, 1, 70)
-  assert.deepEqual(tie.wallets, [100, 30])
-  assert.equal(tie.awards[1][0], duel.pairs[0][1])
-  assert.deepEqual(tie, lock(lock(duel, 0, 1, 70), 1, 1, 70))
-  const all = lock(lock(duel, 0, 0, 10), 1, 0, 100)
-  assert.deepEqual(all.wallets, [100, 0])
-  assert.equal(all.awards[1][0], duel.pairs[0][0])
-  const reversed = due(createGame('duel', 0, 190, 16, 1))
-  const owned = lock(lock(reversed, 1, 1, 70), 0, 1, 70)
-  assert.deepEqual(owned.wallets, [30, 100])
-  assert.equal(owned.awards[0][0], reversed.pairs[0][1])
-})
-
-test('Duel defaults cost zero and a passive human cannot get a scored match', () => {
-  const g = due(createGame('duel', 0, 101))
-  const defaulted = due(g)
-  assert.deepEqual(defaulted.locks[0], { side: g.first, amount: 0 })
-  assert.equal(defaulted.wallets[0], 100)
-  const review = due(defaulted)
-  const end = act(review, { type: 'ready' }, review.started)
-  assert.equal(end.phase, 'walkover')
-  assert.equal(end.result, null)
-  const sleep = advance(createGame('squad', 0, 101), 60_000, false)
-  assert.equal(sleep.phase, 'walkover')
-})
-
-test('T1 · a late bid cannot extend again or settle twice, extensions cap at 14s', () => {
-  const g = due(createGame('squad', 0, 301, 16, 1))
-  const raised = raise(g, 60, 0, 9000)
-  assert.equal(raised.deadline - g.started, 11000)
-  // Suppress computer input for this clock-only fixture.
-  const manual = { ...raised, botAt: null }
-  const ended = raise(manual, 65, 1, 11000)
-  assert.equal(ended.phase, 'flip')
-  assert.deepEqual(ended.wallets, [40, 100])
-  assert.equal(raise(ended, 65, 1, 1), ended)
-  let extended = raise(manual, 65, 1, 10999)
-  extended = raise(extended, 70, 0, 12400)
-  extended = raise(extended, 75, 1, 13500)
-  assert.equal(extended.deadline - g.started, 14000)
-  assert.equal(raise(extended, 80, 0, 14000).phase, 'flip')
-})
-
-test('Illegal or repeated moves preserve the input and cannot change ownership', () => {
-  const cue = createGame('squad', 0, 17, 16, 1)
-  assert.equal(raise(cue, 5, 0, 1999), cue)
-  const g = due(cue)
-  const copy = structuredClone(g)
-  for (const amount of [-5, 0, 2.5, 9, 101, 105, Infinity, NaN]) {
-    assert.equal(raise(g, amount, 0, 100), g)
-  }
-  assert.equal(raise(g, 5, 1, 100), g)
-  const raised = raise(g, 5, 0, 100)
-  assert.equal(raise(raised, 5, 0, 100), raised)
-  assert.equal(raise(raised, 5, 1, 150), raised)
-  assert.deepEqual(g, copy)
 })
 
 test('Stat thresholds, rounding once, no clamp and reserve cap', () => {
@@ -162,9 +222,15 @@ test('Stat thresholds, rounding once, no clamp and reserve cap', () => {
   assert.equal(base({ ...card(0, 80), stats: [81, 81, 80, 80, 80] }), 81)
   assert.equal(base({ ...card(0, 80), stats: [81, 80, 80, 81, 80] }), 80)
   const results = battle({
-    awards: [[card(0, 100), card(1, 90, 'Composure'), card(2, 90, 'Burst')],
-      [card(3, 89), card(4, 89, 'Composure'), card(5, 85, 'Burst')]],
-    wallets: [100, 100], paid: [[0, 0, 0], [0, 0, 0]],
+    awards: [
+      [card(0, 100), card(1, 90, 'Composure'), card(2, 90, 'Burst')],
+      [card(3, 89), card(4, 89, 'Composure'), card(5, 85, 'Burst')],
+    ],
+    wallets: [100, 100],
+    paid: [
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
   })
   assert.equal(results.clashes[0][0].total, 106)
   assert.equal(results.clashes[0][0].decisive, false)
@@ -174,35 +240,35 @@ test('Stat thresholds, rounding once, no clamp and reserve cap', () => {
   }
 })
 
-test('Seeded matches preserve ownership and wallet conservation across 16–20 slots', () => {
+test('Seeded practice matches preserve identity, timing and wallet conservation across 16–20 slots', () => {
   for (let seed = 0; seed < 500; seed++) {
-    const size = 16 + seed % 5
+    const size = 16 + (seed % 5)
     const mode = seed % 2 ? 'squad' : 'duel'
     const game = createGame(mode, 0, seed, size)
     assert.deepEqual(game, createGame(mode, 0, seed, size))
-    assert.ok(game.pairs.flat().every(c => c.id >= 0 && c.id < size))
+    assert.ok(game.pairs.flat().every((c) => c.id >= 0 && c.id < size))
     assert.ok(game.pairs.every(([a, b]) => Math.abs(base(a) - base(b)) <= 8))
     let g = due(game)
-    let now = g.started
-    for (let i = 0; i < 50 && g.phase !== 'finished'; i++) {
-      if (g.phase === 'sealed' && !g.locks[0]) {
-        now += 500
-        g = lock(g, 0, seed % 4 ? 0 : 1, seed % 21 * 5)
-      }
-      else if (g.phase === 'open' && g.holder === 1) {
-        const action = seed % 3 ? { type: 'raise' as const, amount: g.price + 5 } : { type: 'pass' as const }
-        now += 300
-        g = act(g, action, now)
+    const first = bid(g, 0, seed % 3 ? 0 : 1, 1 + (seed % 98))
+    g = first
+    for (let i = 0; i < 45 && g.phase !== 'finished'; i++) {
+      if (g.phase === 'open' && !g.bids[0]) {
+        g = bid(g, 0, i % 2 ? 0 : 1, 1 + (seed % maxBid(g)))
       } else {
-        now = Math.min(g.botAt ?? Infinity, g.deadline)
-        g = advance(g, now)
+        g = advance(g, Math.min(g.botAt ?? Infinity, g.deadline))
       }
     }
     assert.equal(g.phase, 'finished')
-    assert.equal(new Set(g.awards.flat().map(c => c.id)).size, game.pairs.length * 2)
-    for (const seat of [0, 1] as const) {
-      assert.equal(g.wallets[seat] + g.paid[seat].reduce((a, b) => a + b, 0), 100)
-      assert.ok(g.wallets[seat] >= 0)
+    assert.equal(g.awards[0].length, game.pairs.length)
+    const ids = g.awards
+      .flat()
+      .filter((c) => c !== null)
+      .map((c) => c.id)
+    assert.equal(new Set(ids).size, ids.length)
+    for (const s of [0, 1] as const) {
+      assert.equal(g.wallets[s] + g.paid[s].reduce((a, b) => a + b, 0), 100)
+      assert.ok(g.wallets[s] >= 0)
+      assert.ok(g.awards[s].every((a, i) => (a === null ? g.paid[s][i] === 0 : g.paid[s][i] > 0)))
     }
   }
 })

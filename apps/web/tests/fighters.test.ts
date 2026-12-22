@@ -58,7 +58,7 @@ test('Built-in moves follow the fighter across matches and imported portraits ar
   const seen = new Set()
   for (let seed = 0; seed < 100; seed++) {
     for (const custom of [0, 3, 20]) {
-      const g = createGame('squad', 0, seed, Math.max(custom, 16), undefined, custom)
+      const g = createGame('squad', 0, seed, Math.max(custom, 16), custom)
       for (const card of g.pairs.flat()) {
         if (card.id < custom) assert.ok(['Burst', 'Guard', 'Composure'].includes(card.ability))
         else {

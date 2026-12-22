@@ -1,0 +1,55 @@
+import type { Game, Mode } from './game'
+export type Credentials = { code: string; token: string }
+export type Live = {
+  code: string
+  mode: Mode
+  turn: number
+  version: number
+  expires: number
+  now: number
+  offset: number
+  game: Game | null
+  message?: string
+}
+export type Session = Credentials & { initial: Live }
+const key = 'zz.room.v2'
+export function newToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
+    n.toString(16).padStart(2, '0'),
+  ).join('')
+}
+export function resume(): Credentials | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+export function remember(creds: Credentials | null) {
+  try {
+    if (creds) sessionStorage.setItem(key, JSON.stringify({ code: creds.code, token: creds.token }))
+    else sessionStorage.removeItem(key)
+  } catch {
+    /* in-memory seat still works */
+  }
+}
+export class RoomError extends Error {}
+export async function request(
+  { token, code }: Credentials,
+  op: string,
+  options: object = {},
+): Promise<Live> {
+  const sent = performance.now()
+  const response = await fetch('/api/room', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, code, op, ...options }),
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!response.ok) throw new Error('Could not reach the arena. Try again.')
+  const state = await response.json()
+  if (state.error) throw new RoomError(state.error)
+  if (!state.code) throw new Error('Room service unavailable.')
+  return { ...state, offset: state.now - (sent + performance.now()) / 2 }
+}

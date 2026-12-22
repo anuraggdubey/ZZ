@@ -1,0 +1,213 @@
+import { useContext, useEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { Check, Coins, Crown, Gavel, Radio, Zap } from 'lucide-react'
+import { Deck, Face } from './Deck'
+import { leading, maxBid, type Action, type Game, type Seat } from './game'
+import { abilityText, fighters } from './fighters'
+import { sound } from './shared'
+import './auction.css'
+
+type AuctionProps = {
+  g: Game
+  now: number
+  send: (action: Action) => void
+  pending: boolean
+  audio: boolean
+}
+
+const sides = [0, 1] as const
+
+export default function Auction({ g, now, send, pending, audio }: AuctionProps) {
+  const deck = useContext(Deck)
+  const pair = g.pairs[g.round]
+  const name = (side: Seat) => deck[pair[side].id].name
+  const [selected, select] = useState<Seat | null>(g.bids[0]?.side ?? null)
+  const [amount, change] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  const [mine, theirs] = g.bids
+  const rival = g.humanMatch ? 'Rival' : 'Computer'
+  const waiting = g.phase === 'cue'
+  const closing = !waiting && g.deadline - now <= 4000
+  const outbid = mine && leading(g, mine.side) === 1
+  const switching = mine && selected !== null && mine.side !== selected
+  const highest = selected === null ? null : leading(g, selected)
+  const minimum = highest === null ? 1 : g.bids[highest]!.amount + 1
+  const maximum = maxBid(g)
+  const overBudget = minimum > maximum
+  const reserve = g.wallets[0] - maximum
+  const value = Number(amount)
+  const error = !amount
+    ? ''
+    : !/^[0-9]+$/.test(amount)
+      ? 'Enter whole coins.'
+      : value > maximum
+        ? 'Your limit is ' + maximum + ' coins.'
+        : value < minimum
+          ? 'Bid at least ' + minimum + ' coins.'
+          : ''
+  const canSend =
+    !pending && g.phase === 'open' && g.deadline > now && selected !== null && !!amount && !error
+
+  // Polling may replace the game snapshot while the player is typing.
+  // Clear only after this seat's submitted bid actually changes.
+  useEffect(() => {
+    if (!mine) return
+    change('')
+    field.current?.blur()
+    if (audio) sound(780)
+  }, [mine?.side, mine?.amount])
+  useEffect(() => {
+    if (audio && theirs) sound(outbid ? 140 : 300)
+  }, [theirs?.side, theirs?.amount])
+
+  function pick(side: Seat) {
+    if (pending) return
+    // Enable the field within this tap so mobile browsers can open their keypad.
+    flushSync(() => {
+      select(side)
+      if (side !== selected) change('')
+    })
+    if (
+      typeof navigator.vibrate === 'function' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      navigator.vibrate(12)
+    }
+    field.current?.focus()
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (canSend && selected !== null) send({ type: 'bid', side: selected, amount: value })
+  }
+
+  function notice() {
+    if (selected === null) return 'Tap a fighter to bid'
+    if (switching) return 'Switch to ' + name(selected) + '?'
+    if (outbid) return 'Outbid on ' + name(selected)
+    return (mine ? 'You lead on ' : 'Bid on ') + name(selected)
+  }
+
+  function hint() {
+    if (pending) return 'Sending your bid…'
+    if (waiting) return 'Bidding opens in ' + Math.max(1, Math.ceil((g.deadline - now) / 1000)) + 's'
+    if (selected === null) return 'The highest bid wins each fighter.'
+    if (overBudget) {
+      return highest === 0 ? 'You already lead. Watch the clock.' : 'Over budget. Try the other fighter.'
+    }
+    if (error) return error
+    if (switching && mine) return 'A new bid replaces your bid on ' + name(mine.side) + '.'
+    if (outbid) return 'Raise or switch before time runs out.'
+    if (mine) return 'You can raise your bid or switch fighters.'
+    return reserve ? '1 coin held for each remaining round.' : 'Only winning bids cost coins.'
+  }
+  const status = notice()
+
+  return (
+    <section className={'auction' + (closing ? ' closing' : '')} aria-label="Fighter auction">
+      <div className="auction-head">
+        <div className="auction-round">
+          Round {g.round + 1} / {g.pairs.length}
+          <span aria-hidden>
+            {g.pairs.map((_, i) => (
+              <i key={i} className={i <= g.round ? 'lit' : ''} />
+            ))}
+          </span>
+        </div>
+        <span className="auction-live">
+          <Radio size={16} />
+          {waiting ? 'Get ready' : closing ? 'Final seconds' : 'Live bids'}
+        </span>
+      </div>
+      <div className="auction-fighters">
+        {sides.map((side) => {
+          const leader = leading(g, side)
+          const active = selected === side
+          const card = pair[side]
+          const move = g.humanMatch ? fighters[card.id].move : card.ability
+          return (
+            <button
+              key={side}
+              type="button"
+              aria-pressed={active}
+              aria-label={name(side)}
+              aria-describedby={'move-' + side + ' bids-' + side}
+              onClick={() => pick(side)}
+              aria-disabled={pending}
+            >
+              <Face id={pair[side].id} />
+              <span className="auction-move" id={'move-' + side}>
+                <strong>
+                  <Zap size={12} fill="currentColor" />
+                  {move}
+                </strong>
+                <span>+3 if {abilityText(move)}</span>
+              </span>
+              {active && (
+                <span className="auction-check">
+                  <Check strokeWidth={4} />
+                </span>
+              )}
+              <span className="auction-bids" id={'bids-' + side} aria-live="polite" aria-atomic="true">
+                {sides.map((seat) => {
+                  const bid = g.bids[seat]
+                  const price = bid?.side === side ? bid.amount : null
+                  return (
+                    <span key={seat} className={leader === seat ? 'ahead' : ''}>
+                      {seat === 0 ? 'You' : rival}
+                      {leader === seat && <Crown size={14} fill="currentColor" aria-label="Leading" />}
+                      <b key={price}>{price ?? '—'}</b>
+                    </span>
+                  )
+                })}
+              </span>
+            </button>
+          )
+        })}
+        <span className="auction-vs" aria-hidden>
+          VS
+        </span>
+      </div>
+      <form className="auction-form" onSubmit={submit}>
+        <div
+          className="auction-notice"
+          role="status"
+          data-state={switching ? 'switch' : outbid ? 'outbid' : mine ? 'leading' : 'choose'}
+        >
+          <strong key={status}>{status}</strong>
+          {selected !== null && !overBudget && (
+            <span>
+              {minimum}–{maximum} coins
+            </span>
+          )}
+        </div>
+        <div className="auction-entry">
+          <label>
+            <Coins aria-hidden size={21} />
+            <input
+              ref={field}
+              value={amount}
+              inputMode="numeric"
+              enterKeyHint="go"
+              autoComplete="off"
+              placeholder="Amount"
+              aria-label="Bid amount"
+              aria-describedby="bid-hint"
+              aria-invalid={!!error}
+              disabled={selected === null}
+              readOnly={pending}
+              onChange={(e) => change(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="primary" disabled={!canSend} aria-label="Place bid">
+            <Gavel />
+            {pending ? 'Sending…' : 'Place bid'}
+          </button>
+        </div>
+        <small id="bid-hint" role="status" className={error ? 'invalid' : ''}>
+          {hint()}
+        </small>
+      </form>
+    </section>
+  )
+}

@@ -1,0 +1,369 @@
+/* Live auction. The two seat colors stay attached to bidders, even after a switch. */
+.arena:has(.auction) {
+  --player: #53e2ff;
+  --rival: #ff7972;
+  padding-top: clamp(6px, 2vh, 24px);
+}
+.arena:has(.auction)::before {
+  mask-image: none;
+  background:
+    radial-gradient(ellipse at 0% 37%, #0487cd26, transparent 50%),
+    radial-gradient(ellipse at 100% 37%, #f6345322, transparent 50%),
+    radial-gradient(#fff1 1px, transparent 1px) 0 0 / 6px 6px;
+}
+.arena:has(.auction) .arena-top {
+  margin-bottom: 0;
+}
+.arena:has(.auction) .wallets > div:first-child span {
+  color: var(--player);
+}
+.arena:has(.auction) .wallets > div:nth-child(2) span {
+  color: var(--rival);
+}
+.arena:has(.auction) .timer {
+  border-color: var(--yellow);
+  box-shadow: 0 0 21px #ffda212e;
+  transform: translateX(-50%) skew(-6deg);
+  border-radius: 10px;
+}
+.arena:has(.auction.closing) .timer {
+  border-color: var(--rival);
+  box-shadow: 0 0 25px #f6345366;
+  animation: countdown-pulse 0.55s ease-in-out infinite alternate;
+}
+.arena:has(.auction.closing) .track div {
+  background: var(--rival);
+}
+.arena .auction {
+  margin-top: clamp(12px, 2vh, 22px);
+}
+.auction-head,
+.auction-round,
+.auction-round span,
+.auction-live,
+.auction-bids > span,
+.auction-notice,
+.auction-entry,
+.auction-entry label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auction-head,
+.auction-notice {
+  justify-content: space-between;
+}
+.auction-head {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 800;
+}
+.auction-round span {
+  gap: 3px;
+  transform: skew(-22deg);
+}
+.auction-round i {
+  width: 12px;
+  height: 10px;
+  background: #4a4953;
+}
+.auction-round i.lit {
+  background: var(--yellow);
+}
+.auction-live {
+  color: var(--rival);
+  gap: 6px;
+}
+.auction-fighters {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 4vw, 24px);
+  margin: clamp(12px, 2.2vh, 20px) 0;
+}
+.auction-fighters::before {
+  content: '';
+  position: absolute;
+  inset: -10% -4vw;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 25deg at 50% 36%,
+    #cfebff40 0deg 0.3deg,
+    transparent 0.65deg 5deg
+  );
+  mask-image: radial-gradient(ellipse, black 35%, transparent 70%);
+  z-index: -1;
+}
+.auction-fighters > button {
+  position: relative;
+  background: #10131c;
+  border-radius: 12px;
+  border: 2px solid #464959;
+  min-width: 0;
+  box-shadow: 0 7px 15px #0006;
+  animation: auction-deal 0.45s cubic-bezier(0.15, 0.8, 0.24, 1);
+}
+.auction-fighters > button:nth-child(2) {
+  --from: 8%;
+}
+.auction-fighters .face {
+  border: none;
+  border-radius: 10px 10px 0 0;
+  aspect-ratio: 4/5;
+  max-height: 34svh;
+}
+.auction-fighters .face img {
+  transition: transform 0.32s cubic-bezier(0.1, 0.7, 0.25, 1);
+}
+.auction-fighters .face strong {
+  font-size: clamp(22px, 6.6vw, 34px);
+  bottom: 5%;
+  -webkit-text-stroke: 2.5px #090912;
+  paint-order: stroke fill;
+}
+.auction-fighters .face strong.long-name {
+  font-size: clamp(18px, 5vw, 27px);
+}
+.auction-fighters > button[aria-pressed='true'] {
+  border-color: var(--yellow);
+  box-shadow:
+    0 0 0 1px var(--yellow),
+    0 0 20px #ffbb003d;
+  transform: translateY(-3px);
+}
+.auction-fighters > button[aria-pressed='true'] .face img {
+  transform: scale(1.06);
+}
+@media (hover: hover) {
+  .auction-fighters > button[aria-pressed='false']:hover {
+    border-color: white;
+  }
+}
+.auction-check {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  background: var(--yellow);
+  color: #14110b;
+  left: -1px;
+  top: -1px;
+  height: 29px;
+  width: 33px;
+  border-radius: 10px 0 12px 0;
+  animation: auction-pop 0.22s ease-out;
+}
+.auction-vs {
+  position: absolute;
+  left: 50%;
+  top: 31%;
+  transform: translate(-50%, -50%) skew(-11deg) rotate(-6deg);
+  font: 400 clamp(31px, 8vw, 44px) / 1 var(--display);
+  letter-spacing: -0.04em;
+  color: var(--yellow);
+  -webkit-text-stroke: 5px #0a0810;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 #090811;
+  pointer-events: none;
+  animation: auction-pop 0.32s 0.17s both;
+}
+.auction-vs::before {
+  content: '';
+  position: absolute;
+  inset: -64% -32%;
+  z-index: -1;
+  background: linear-gradient(white, var(--yellow) 40%, #ef5500);
+  clip-path: polygon(78% 0, 58% 40%, 96% 30%, 22% 100%, 43% 57%, 4% 68%);
+}
+.auction-move {
+  display: grid;
+  align-content: center;
+  height: 56px;
+  gap: 4px;
+  padding-inline: 4px;
+  background: linear-gradient(0deg, #191b26, #0a0a12);
+  color: #c6c8d6;
+  font-size: clamp(10px, 2.68vw, 12px);
+  line-height: 1.15;
+}
+.auction-move strong {
+  color: var(--yellow);
+  font-size: clamp(11px, 3vw, 14px);
+}
+.auction-move svg {
+  vertical-align: -1px;
+  margin-right: 3px;
+}
+@media (max-height: 700px) {
+  .auction-move {
+    height: 36px;
+  }
+  .auction-move > span {
+    display: none;
+  }
+}
+.auction-bids {
+  display: block;
+  text-align: left;
+}
+.auction-bids > span {
+  width: 100%;
+  padding: 4px clamp(7px, 2.4vw, 14px);
+  gap: 4px;
+  font-size: clamp(11px, 3.1vw, 14px);
+  font-weight: 650;
+  border-top: 1px solid #ffffff17;
+  color: var(--muted);
+}
+.auction-bids > span:first-child {
+  --accent: var(--player);
+}
+.auction-bids > span:last-child {
+  --accent: var(--rival);
+  border-radius: 0 0 10px 10px;
+}
+.auction-bids .ahead {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.auction-bids b {
+  font: 400 clamp(18px, 5vw, 23px) / 1.1 var(--display);
+  min-width: 1.5em;
+  text-align: right;
+  margin-left: auto;
+}
+.auction-bids .ahead b {
+  animation: auction-pop 0.25s ease-out;
+}
+.auction-notice {
+  margin: 0 2px 10px;
+}
+.auction-notice strong {
+  font: 400 clamp(17px, 5.1vw, 23px) / 1.2 var(--display);
+  text-transform: uppercase;
+  transform: skew(-6deg);
+  text-align: left;
+  overflow-wrap: anywhere;
+  animation: auction-pop 0.2s;
+}
+.auction-notice span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.auction-notice[data-state='leading'] strong {
+  color: var(--player);
+}
+.auction-notice[data-state='outbid'] strong,
+.auction-form .invalid {
+  color: var(--rival);
+}
+.auction-entry label {
+  border: 1.5px solid #616574;
+  background: #090a0f;
+  flex: 1;
+  align-self: stretch;
+  border-radius: 9px;
+  padding: 0 12px;
+  color: var(--yellow);
+  min-width: 0;
+}
+.auction-entry label:focus-within {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 1px var(--yellow);
+}
+.auction-entry input {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  outline: none;
+  border: 0;
+  background: transparent;
+  color: white;
+  font-size: 21px;
+  font-weight: 750;
+  min-height: 44px;
+  scroll-margin: 100px;
+}
+.auction-entry input::placeholder {
+  color: #a2a5b4;
+  font-size: 16px;
+  font-weight: 500;
+}
+.auction-entry .primary {
+  min-width: 48%;
+  font-size: clamp(18px, 5.2vw, 23px);
+  min-height: 54px;
+}
+.auction-entry .primary:enabled {
+  box-shadow:
+    inset 0 -4px #dda51e,
+    0 3px 24px #ffda2133;
+}
+.auction-form small {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+@keyframes auction-deal {
+  from {
+    transform: translateX(var(--from, -8%)) scale(0.8);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.02);
+  }
+}
+@keyframes auction-pop {
+  from {
+    scale: 0.8;
+    opacity: 0.5;
+  }
+  60% {
+    scale: 1.14;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes countdown-pulse {
+  to {
+    scale: 1.05;
+  }
+}
+@media (max-height: 700px) {
+  .auction-fighters .face {
+    max-height: 30svh;
+  }
+  .auction-bids > span {
+    padding-block: 3px;
+  }
+  .auction-entry .primary {
+    min-height: 48px;
+  }
+  .auction-fighters {
+    margin-block: 12px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .arena .auction {
+    display: grid;
+    grid-template-columns: 45% minmax(0, 1fr);
+    gap: 12px 18px;
+    align-items: center;
+  }
+  .auction-head {
+    grid-column: 1/-1;
+  }
+  .auction-fighters {
+    margin: 0;
+  }
+  .auction-vs {
+    top: 30%;
+  }
+  .auction-entry .primary {
+    padding-inline: 4px;
+  }
+}

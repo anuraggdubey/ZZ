@@ -702,6 +702,10 @@ dialog::backdrop {
 .private .face strong.long-name {
   font-size: clamp(17px, 4.6vw, 26px);
 }
+.face img[src="/art/7.webp"] {
+  object-position: center top;
+  transform-origin: top center;
+}
 .face img[src="/art/7.webp"] + small {
   top: 55%;
   left: 50%;

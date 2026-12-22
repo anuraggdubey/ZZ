@@ -39,7 +39,14 @@ export function Modal({
     </dialog>
   )
 }
-export type Summary = { mode: Mode; when: number; score: string; outcome: string }
+export type Summary = {
+  matchId?: string
+  live?: boolean
+  mode: Mode
+  when: number
+  score: string
+  outcome: string
+}
 export const storeKey = 'zz:history:v1'
 export function historyRows(): Summary[] {
   try {
