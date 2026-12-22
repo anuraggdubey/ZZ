@@ -18,10 +18,9 @@ import {
 import { createGame, advance, act, type Action, type Game, type Card, type Mode, type Seat } from './game'
 import { Deck, Face } from './Deck'
 import { Modal, storeKey, historyRows, title, sound } from './shared'
+import { abilityText, statNames } from './fighters'
 import './match.css'
 
-const statNames = ['Power', 'Defence', 'Speed', 'Battle IQ', 'Durability']
-const conditions = { Burst: 'Speed beats rival by 5+', Guard: 'Defence ≥ 90', Composure: 'Battle IQ ≥ 90' }
 const outcome = (g: Game) =>
   g.result?.winner === null ? 'Draw' : g.result?.winner === 0 ? 'Victory' : 'Defeat'
 const sides = [0, 1] as const
@@ -32,7 +31,14 @@ const clock = () => performance.now()
 export default function Match({ mode, exit, next, audio, firstPlay }: Props) {
   const deck = useContext(Deck)
   function fresh(first?: Seat) {
-    return createGame(mode, clock(), crypto.getRandomValues(new Uint32Array(1))[0], deck.length, first)
+    return createGame(
+      mode,
+      clock(),
+      crypto.getRandomValues(new Uint32Array(1))[0],
+      deck.length,
+      first,
+      deck.filter((card) => card.src.startsWith('blob:')).length,
+    )
   }
   const [g, set] = useState(() => fresh(firstPlay && mode === 'squad' ? 1 : undefined))
   const [now, tick] = useState(clock)
@@ -404,7 +410,7 @@ function Stats({ card }: { card: Card }) {
         <Zap size={15} fill="currentColor" />
         {card.ability} +3
       </strong>
-      <small>{conditions[card.ability]}</small>
+      <small>{abilityText(card.ability)}</small>
     </div>
   )
 }
@@ -466,7 +472,9 @@ function Battle({ g, send, now }: { g: Game; send: Command; now: number }) {
             <small>
               {sc.base} base + {sc.reserve} reserve
               <br />
-              {g.awards[s][i].ability} +{sc.ability}
+              <span className={sc.ability ? 'triggered' : ''}>
+                {g.awards[s][i].ability} {sc.ability ? '+3' : '· inactive'}
+              </span>
             </small>
           </div>
         ))}

@@ -1,3 +1,5 @@
+import { activates, fighters, type Ability } from './fighters.ts'
+
 /** Browser-only simulation. The caller supplies a monotonic timeline and a seed.
  * This object contains both seats' cards and must never be a multiplayer DTO. */
 export type Mode = 'squad' | 'duel'
@@ -12,7 +14,7 @@ export type Action =
 export type Card = {
   id: number
   stats: number[]
-  ability: 'Burst' | 'Guard' | 'Composure'
+  ability: Ability
   rating: number
 }
 export type Score = {
@@ -53,7 +55,7 @@ export type Game = {
   result: Result | null
 }
 
-const other = (seat: Seat): Seat => seat === 0 ? 1 : 0
+const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0)
 const both = <T>(fn: (seat: Seat) => T): Pair<T> => [fn(0), fn(1)]
 const validAmount = (n: number, wallet: number) =>
   Number.isInteger(n) && n >= 0 && n <= wallet && n % 5 === 0
@@ -69,8 +71,7 @@ function random(seed: number) {
   }
 }
 
-// Each profile has base 86–88. A uniform edition shift of ±3 keeps the
-// maximum base spread within eight without a retry loop.
+// Only locally imported portraits use the generic stat and ability pool.
 const profiles = [
   [90, 84, 95, 81, 82],
   [84, 94, 81, 87, 90],
@@ -81,28 +82,52 @@ const profiles = [
 ]
 const abilities = ['Burst', 'Guard', 'Composure'] as const
 
-function deal(seed: number, size: number, count: number): Pair<Card>[] {
+function deal(seed: number, size: number, count: number, customCount: number): Pair<Card>[] {
   const draw = random(seed)
   const ids = Array.from({ length: size }, (_, id) => id)
-  return Array.from({ length: count }, () => both(() => {
-    const [id] = ids.splice(draw(ids.length), 1)
-    const shift = draw(7) - 3
-    // Keep each emblem's strengths learnable across rematches. The current
-    // edition and ability stay unpredictable until settlement.
-    const stats = profiles[id % profiles.length].map(value => value + shift)
-    const rating = Math.round(stats.reduce((a, b) => a + b) / 5)
-    return { id, stats, rating, ability: abilities[draw(abilities.length)] }
-  }))
+  return Array.from({ length: count }, () =>
+    both(() => {
+      const [id] = ids.splice(draw(ids.length), 1)
+      const fighter = id < customCount ? undefined : fighters[id]
+      // Base profiles round to 86–90. ±2 preserves the eight-point pairing limit.
+      const shift = draw(5) - 2
+      const stats = (fighter?.stats ?? profiles[id % profiles.length]).map((value) => value + shift)
+      const rating = Math.round(stats.reduce((a, b) => a + b) / 5)
+      return { id, stats, rating, ability: fighter?.move ?? abilities[draw(abilities.length)] }
+    }),
+  )
 }
 
-export function createGame(mode: Mode, now: number, seed: number, size = 16, first?: Seat): Game {
+export function createGame(
+  mode: Mode,
+  now: number,
+  seed: number,
+  size = 16,
+  first?: Seat,
+  customCount = 0,
+): Game {
   if (!Number.isInteger(size) || size < 16 || size > 20) throw new RangeError('Use 16–20 cards')
   const holder = first ?? (random(seed ^ 0x35ac)(2) === 0 ? 0 : 1)
   return {
-    mode, seed, phase: 'cue', round: 0, pairs: deal(seed, size, mode === 'duel' ? 1 : 3),
-    wallets: [100, 100], awards: [[], []], paid: [[], []],
-    first: holder, holder, price: 0, started: now, deadline: now + 2000, hardEnd: now + 2000,
-    botAt: null, locks: [null, null], participated: false, viewed: false, result: null,
+    mode,
+    seed,
+    phase: 'cue',
+    round: 0,
+    pairs: deal(seed, size, mode === 'duel' ? 1 : 3, customCount),
+    wallets: [100, 100],
+    awards: [[], []],
+    paid: [[], []],
+    first: holder,
+    holder,
+    price: 0,
+    started: now,
+    deadline: now + 2000,
+    hardEnd: now + 2000,
+    botAt: null,
+    locks: [null, null],
+    participated: false,
+    viewed: false,
+    result: null,
   }
 }
 
@@ -115,12 +140,8 @@ export function base(card: Card) {
   return Math.floor((30 * power + 20 * defence + 20 * speed + 15 * iq + 15 * durability + 50) / 100)
 }
 
-function score(card: Card, rival: Card, wallet: number): Score {
-  const earned = {
-    Burst: card.stats[2] - rival.stats[2] >= 5,
-    Guard: card.stats[1] >= 90,
-    Composure: card.stats[3] >= 90,
-  }[card.ability]
+export function score(card: Card, rival: Card, wallet: number): Score {
+  const earned = activates(card.ability, card.stats, rival.stats)
   const ability = earned ? 3 : 0
   const points = base(card)
   const bonus = reserve(wallet)
@@ -132,7 +153,7 @@ export function battle({ awards, paid, wallets }: Pick<Game, 'awards' | 'paid' |
   const totals: Pair<number> = [0, 0]
   const bargain: Pair<number> = [0, 0]
   const clashes = awards[0].map((_, i) => {
-    const scores = both(s => score(awards[s][i], awards[other(s)][i], wallets[s]))
+    const scores = both((s) => score(awards[s][i], awards[other(s)][i], wallets[s]))
     for (const seat of [0, 1] as const) {
       const sc = scores[seat]
       const margin = sc.total - scores[other(seat)].total
@@ -147,11 +168,11 @@ export function battle({ awards, paid, wallets }: Pick<Game, 'awards' | 'paid' |
   })
   const criteria = { wins, points: totals, coins: wallets }
   const keys = ['wins', 'points', 'coins'] as const
-  const decidedBy = keys.find(key => criteria[key][0] !== criteria[key][1]) ?? 'draw'
+  const decidedBy = keys.find((key) => criteria[key][0] !== criteria[key][1]) ?? 'draw'
   const winner = decidedBy === 'draw' ? null : criteria[decidedBy][0] > criteria[decidedBy][1] ? 0 : 1
   let mvp: number | null = null
   if (winner !== null) {
-    const margins = clashes.map(pair => pair[winner].total - pair[other(winner)].total)
+    const margins = clashes.map((pair) => pair[winner].total - pair[other(winner)].total)
     const best = Math.max(...margins)
     if (best > 0) mvp = margins.indexOf(best)
   }
@@ -163,20 +184,20 @@ function enter(g: Game, phase: Phase, now: number, duration = 0): Game {
 }
 
 function settle(g: Game, now: number, payer = g.holder): Game {
-  const paid = both(s => s === payer ? g.price : 0)
+  const paid = both((s) => (s === payer ? g.price : 0))
   // A visible opening holder who never got a turn still participated.
   const noTurn = g.mode === 'squad' && g.holder === 0 && g.price === 0
   return {
     ...enter(g, 'flip', now, 2000),
     participated: g.participated || (noTurn && g.viewed),
-    wallets: both(s => g.wallets[s] - paid[s]),
-    paid: both(s => [...g.paid[s], paid[s]]),
-    awards: both(s => [...g.awards[s], g.pairs[g.round][s === g.holder ? 0 : 1]]),
+    wallets: both((s) => g.wallets[s] - paid[s]),
+    paid: both((s) => [...g.paid[s], paid[s]]),
+    awards: both((s) => [...g.awards[s], g.pairs[g.round][s === g.holder ? 0 : 1]]),
   }
 }
 
 function resolveDuel(g: Game, now: number): Game {
-  const locks = both(s => g.locks[s] ?? { side: s === 0 ? g.first : other(g.first), amount: 0 })
+  const locks = both((s) => g.locks[s] ?? { side: s === 0 ? g.first : other(g.first), amount: 0 })
   const [a, b] = locks
   if (a.side !== b.side) return settle({ ...g, locks, holder: a.side, price: 0 }, now)
   const priority = a.side === 0 ? g.first : other(g.first)
@@ -224,13 +245,14 @@ function move(g: Game, action: Action, now: number, seat: Seat): Game {
   if (g.phase === 'sealed' && action.type === 'lock' && g.locks[seat] === null) {
     const { side, amount } = action
     if ((side !== 0 && side !== 1) || !validAmount(amount, g.wallets[seat])) return g
-    const locks = both(s => s === seat ? { side, amount } : g.locks[s])
+    const locks = both((s) => (s === seat ? { side, amount } : g.locks[s]))
     const next = { ...g, locks, participated, botAt: seat === 1 ? null : g.botAt }
     return locks[0] && locks[1] ? resolveDuel(next, now) : next
   }
   if (g.phase === 'open' && seat !== g.holder) {
     if (action.type === 'pass') return settle({ ...g, participated }, now)
-    if (action.type !== 'raise' || !validAmount(action.amount, g.wallets[seat]) || action.amount <= g.price) return g
+    if (action.type !== 'raise' || !validAmount(action.amount, g.wallets[seat]) || action.amount <= g.price)
+      return g
     const deadline = Math.min(g.hardEnd, Math.max(g.deadline, now + 2000))
     const next = { ...g, holder: seat, price: action.amount, deadline, participated }
     if (g.wallets[other(seat)] < action.amount + 5) return settle(next, now)
@@ -244,13 +266,20 @@ function move(g: Game, action: Action, now: number, seat: Seat): Game {
 function expire(g: Game): Game {
   const now = g.deadline
   switch (g.phase) {
-    case 'cue': return open(g, 0, now)
-    case 'open': return settle(g, now)
-    case 'sealed': return resolveDuel(g, now)
-    case 'flip': return g.round + 1 < g.pairs.length ? open(g, g.round + 1, now) : enter(g, 'review', now, 3000)
-    case 'review': return reveal(g, now)
-    case 'reveal': return enter(g, 'finished', now)
-    default: return g
+    case 'cue':
+      return open(g, 0, now)
+    case 'open':
+      return settle(g, now)
+    case 'sealed':
+      return resolveDuel(g, now)
+    case 'flip':
+      return g.round + 1 < g.pairs.length ? open(g, g.round + 1, now) : enter(g, 'review', now, 3000)
+    case 'review':
+      return reveal(g, now)
+    case 'reveal':
+      return enter(g, 'finished', now)
+    default:
+      return g
   }
 }
 

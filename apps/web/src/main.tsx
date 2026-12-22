@@ -28,6 +28,7 @@ import { Modal, historyRows, storeKey, title, sound } from './shared'
 import type { Mode } from './game'
 import Rooms from './Rooms'
 import Match from './Match'
+import FighterGuide from './FighterGuide'
 
 type Panel = 'help' | 'mode' | 'join' | 'create' | 'preview' | 'search'
 type Page = 'Play' | 'Deck' | 'History'
@@ -211,26 +212,7 @@ function App() {
                 {panel === 'help' ? (
                   <Rules />
                 ) : panel === 'preview' ? (
-                  <>
-                    <h2>
-                      Card {selected + 1} / {deck.length}
-                    </h2>
-                    <div className="preview">
-                      <Face id={selected} />
-                    </div>
-                    <p>Stats and ability unlock when you win this card or take it free.</p>
-                    <div className="row">
-                      {[-1, 1].map((n) => (
-                        <button
-                          className="secondary"
-                          key={n}
-                          onClick={() => select((selected + n + deck.length) % deck.length)}
-                        >
-                          {n < 0 ? 'Previous' : 'Next'}
-                        </button>
-                      ))}
-                    </div>
-                  </>
+                  <FighterGuide key={selected} id={selected} select={select} />
                 ) : panel === 'mode' ? (
                   <>
                     <h2>Choose mode</h2>
