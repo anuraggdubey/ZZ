@@ -1,11 +1,15 @@
 # ZZ
 
-ZZ is a mobile-first card auction game. Pick a card, spend up to 100 coins and see your stats in private. At battle, the cards flip and the game explains each clash.
+ZZ is a mobile-first fighter auction. Tap either portrait, enter your bid and watch your rival’s offer on the same card. Win fighters over three rounds in **Squad War**, or play one quick round in **Duel**.
 
-- **Squad War** uses three live auctions and three clashes.
-- **Duel** uses one sealed bid and one clash.
+## Play
 
-## Play the prototype
+- Choose **Play a friend → Create room**. Send the link or six-character code to one friend. They open the link and tap **Join room**, or enter the code under **Join room**. Both players should be ready when the second joins. An unused invitation expires after ten minutes.
+- Choose **Practice** to face the computer immediately. Both modes use the same [open auction and battle rules](PROTOTYPE.md).
+- Open **Deck** for sourced profiles of all [16 fighters](FIGHTERS.md). **Compare** previews a base matchup. Matches draw editions that can change each stat by up to two points. The portraits and arena illustration come from supplied screenshots.
+- **Deck → Import portraits** accepts up to 20 JPG, PNG or WebP files, up to 6 MB each. Imported slots get generic abilities. These files stay in the current tab and clear on refresh. Live rooms always use the shared built-in deck.
+
+## Run locally
 
 Use Node.js 24 and pnpm 10. From the repository root run
 
@@ -15,22 +19,11 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local address printed by Vite. Choose **Quick Play**, wait five seconds, and select **Play computer now**. Choose **Switch mode** for Duel. For a quick room demo, use **Join room** and enter **PLAYZZ**. No credentials, database or external APIs are needed.
+Vite runs the room service in memory. Open two browser sessions on the same development server to play. Restarting Vite clears its rooms. Practice runs in the browser and ends on refresh.
 
-Try taking the right card free in the first auction. Then outbid the computer, check the private flip and compare the score breakdown. The practice round starts with the human as challenger on the first Squad game in a visit. Rematches reverse priority, reset wallets and deal again. Later new games randomize priority.
+## Verify
 
-## What works locally
-
-- Auctions, legal actions, timers, private flip screens, review, battle, score breakdown, rematches, local history and text score sharing.
-- Room preview, code entry, rotation and expiry. Copy a link into a second tab on the same origin and browser profile. **FULLZZ** and **LATEZZ** demonstrate unavailable rooms.
-- The 16 fighter portraits and arena illustration come from supplied screenshots. Choose a fighter in **Deck** to see a sourced profile, or use **Compare** to try a base matchup. **Deck → Import portraits** accepts up to 20 JPG, PNG or WebP files, up to 6 MB each. Names come from filenames. Selected files stay in this tab and clear on refresh. Shorter imports keep the other fighters. The imported slots use generic abilities.
-- Each built-in fighter keeps a signature move. The match draws an edition that adjusts all five stats by up to two points. The [fighter guide](FIGHTERS.md) gives the sources and explains the game rules. The [earlier comparison](ANIME-COMPARISON.md) covers a different shortlist and some different forms.
-
-**Prototype boundaries.** All opponents are labelled computers. Invitations simulate entry in the same browser. The browser holds the entire local deal, and an actual refresh ends a match. Switching tabs keeps the clock running. Live human opponents, server-enforced privacy, durable reconnects, challenge hosting and production capacity testing are future work. Never use this client simulation as an authoritative multiplayer service.
-
-## Check the build
-
-Run these in `apps/web`. The browser suite starts its own Vite server on port 4197.
+Run these in `apps/web`. Playwright starts a separate development server on port 4197.
 
 ```sh
 pnpm test
@@ -39,8 +32,12 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-[Rules and first playtest](PROTOTYPE.md) includes the S1 reference game and human usability questions. Browser automation covers the simulated flows and leaves human comprehension and device testing open.
+Set `ZZ_LIVE_URL` to a deployed site before running the browser tests to run only the two-browser room test there. This creates temporary rooms and plays a Duel.
 
-## Project layout
+## Live hosting
 
-`apps/web` holds the standalone React, TypeScript and Vite prototype. The other directories reserve space for the production API, worker, shared contracts, server engine, content, database, end-to-end tests and operations.
+Vercel builds `apps/web` with `pnpm build`, serves `dist` and runs `api/room.ts` as a Node function. Apply [the schema](packages/db/001_arena_rooms.sql) to Neon Postgres and supply a server-only `DATABASE_URL` with read and write access. A static file server alone supports practice only.
+
+Each phone polls for current offers. The server checks the seat, bid, round, wallet and deadline, and withholds the other player’s exact stats until battle. The tab keeps a seat token in session storage so reloading can restore an active match. The game clock keeps running while a player is away. Rooms expire 15 minutes after joining. New rooms trigger cleanup of expired rows. Match history stays in the browser.
+
+This release supports private invitations and practice. Public matchmaking, persistent accounts and large-scale load testing remain open.

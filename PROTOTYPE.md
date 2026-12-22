@@ -1,29 +1,34 @@
 # ZZ · First match
 
-The prototype tests one question. After seeing their own card, does a player want to bid differently and play again? Start with a one-on-one Anime match on a phone. Each seat gets 100 coins. A squad belongs to one person.
+Both players start with 100 coins. Squad War deals three pairs of fighters. Duel deals one. Each round is an open auction for the two fighters on screen.
 
-## Rules for the first playtest
+## Bidding
 
-- **Squad War** has three auctions. The starting holder alternates each round. Only the challenger can raise or take the right card free. A raise sets the new total price in steps of five. Only the final holder pays. Close immediately on a pass or when a raise is unaffordable. Otherwise close at ten seconds, extending to give two seconds after a raise up to a fourteen-second cap.
-- **Duel** has one sealed auction. Players start with opposite default sides. Each can lock once. Different choices are free. For the same choice the higher bidder pays their own bid. A tie goes to that card’s marked default owner. A missing bid uses the default side for zero. Review and skip never substitute for bidding activity.
-- **Reveal** shows each player only their purchases until battle. Each Anime slot has the same Fighter role. The decision after a private flip is how much to spend, with no rearranging the squad.
-- **Battle** rounds the weighted sum of Power, Defence, Speed, Battle IQ and Durability once, half up, with weights 30/20/20/15/15. Each fighter gets one point per ten coins left in the final wallet, capped at three. Add three for a triggered ability. The [16 fighters](FIGHTERS.md) each have a signature move. The deck guide previews their baseline scores, while a live edition varies by up to two points per stat. For custom portraits and reference tests, Guard requires Defence ≥90, Composure requires Battle IQ ≥90, and Burst requires a Speed advantage of at least five.
-- Compare clash wins first, then total points, then saved coins. Equal keys draw. Skipping the presentation cannot change the result.
+1. Tap either portrait and type a whole number of coins. The tap selects a fighter. **Place bid** submits the amount. The minimum opening offer is one coin. Squad War reserves one coin for every later round.
+2. Both players see both bids. A crown marks the leader on each fighter. To raise, enter a new total above the current leader. The server accepts the first valid bid at a price.
+3. You can have one active bid. Bidding on the other fighter releases the previous bid. If your rival was behind on that fighter, they take the lead again.
+4. Bidding opens after a two-second introduction. Each auction lasts 16 seconds. A late bid leaves up to four seconds to respond, with a hard stop at 24 seconds from opening. In live play the server clock decides.
+5. When the clock expires, the leader on each fighter pays their own bid. An outbid player pays nothing and scores zero for that clash. An unclaimed fighter leaves the auction. If a player never bids in the entire match, it ends in a walkover without a recorded result.
 
-## Reference match S1
+## Example Duel
 
-A starts holding the left card. Bid amounts below are total prices.
+| Action | Zoro | Yuji |
+| --- | --- | --- |
+| A bids 17 on Zoro | A leads at 17 | Open |
+| B bids 24 on Zoro | B leads at 24, A trails at 17 | Open |
+| A switches to Yuji for 9 | B leads at 24 | A leads at 9 |
+| Time expires | B pays 24 and has 76 left | A pays 9 and has 91 left |
 
-| Round | Actions | Wallets A / B | Clash A / B |
-| --- | --- | --- | --- |
-| 1 | B bids 20, A bids 45, B passes | 55 / 100 | 92 / 90 |
-| 2 | A bids 15, B bids 55, automatic close | 55 / 45 | 92 / 91 |
-| 3 | B bids 10, A bids 40, B passes | 15 / 45 | 85 / 92 |
+If A stays on Zoro at 17, B wins Zoro for 24. A keeps all 100 coins and has an empty slot. Yuji goes unclaimed.
 
-In round two A cannot afford 60. A subsequent pass is stale and must never settle the round again. A wins 2–1 despite trailing 269–273 on aggregate. A’s free Guard flips round two.
+## Battle
 
-## Five-person usability review
+- You see your fighter’s exact stats privately after purchase. The opposing edition stays hidden until battle. Each clash compares purchases from the same round.
+- Weight Power, Defence, Speed, Battle IQ and Durability at 30%, 20%, 20%, 15% and 15%. Round the total once, half up. Add one point per ten coins left in the final wallet, up to three. Against another fighter, a triggered [signature move](FIGHTERS.md) adds three points. An empty slot scores zero with no bonuses.
+- Compare clash wins first, then total points, then coins left. Equal results draw. Both players must agree to advance review or skip the reveal early. Skipping leaves the result unchanged.
 
-Give each new tester a phone without a walkthrough. Ask them to start a match, obtain a free card, compete for another, explain the result and try Duel. Observe first-tap hesitation, mistaken passes, wallet expectations, visibility of opposing stats and understanding of tie priority. Let the player decide whether to replay without prompting. Record findings separately from automated checks.
+## Usability review
 
-Before a wider release, review at least 100 first games and interview ten people, including people who quit or lost. Target 80% completion and 40% of completers starting again within ten minutes. Report second completions separately, split by first result and opponent type. These are targets. Human playtesting, asset review and release approval remain open.
+Give five new testers a phone without a walkthrough. Observe whether they can invite a friend, bid an exact amount, identify the leader, switch after being outbid and explain their final wallet. Ask what they would change on replay. Test a refresh during bidding and measure whether the on-screen keyboard obscures offers. Record human findings separately from automation.
+
+Before a wider release, review 100 first games and interview ten people, including people who quit or lost. Target 80% completion and 40% of completers starting again within ten minutes. Report second completions separately by first result and opponent type. These targets still need human playtesting.
