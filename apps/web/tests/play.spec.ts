@@ -103,11 +103,11 @@ test('Room errors, rotation, invitation and intentional join', async ({ page, co
 })
 
 test('Keyboard card preview, portrait import, reset and viewport widths', async ({ page }) => {
-  await button(page, 'Dragon').focus()
+  await button(page, 'Luffy').focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(button(page, 'Dragon')).toBeFocused()
+  await expect(button(page, 'Luffy')).toBeFocused()
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -122,7 +122,7 @@ test('Keyboard card preview, portrait import, reset and viewport widths', async 
   await expect(page.getByRole('status')).toContainText('1 custom')
   await expect(button(page, '12')).toBeVisible()
   await button(page, 'Reset').click()
-  await expect(button(page, 'Dragon')).toBeVisible()
+  await expect(button(page, 'Luffy')).toBeVisible()
 })
 
 test('A match that finishes in the background still displays its result', async ({ page }) => {
@@ -149,4 +149,29 @@ test('The local queue can expire, retry, and cancel without starting a match', a
   await button(page, 'Cancel').click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
   await expect(button(page, 'Quick Play')).toBeVisible()
+})
+
+test('Each portrait opens a sourced profile and compares two base editions', async ({ page }) => {
+  await button(page, 'Deck').click()
+  const tiles = page.locator('.collection .tile')
+  await expect(tiles).toHaveCount(16)
+  for (const tile of await tiles.all()) {
+    expect(await tile.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(
+      100,
+    )
+    await tile.click()
+    await expect(page.locator('.guide-stat')).toHaveCount(5)
+    await expect(page.getByRole('link', { name: 'Source' })).toHaveAttribute('href', /^https:\/\//)
+    await expect(page.locator('.skill')).toContainText('+3 when')
+    await expect(page.locator('dialog')).toBeVisible()
+    expect(await page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.keyboard.press('Escape')
+  }
+  await button(page, 'Luffy').click()
+  await button(page, 'Compare').click()
+  await expect(page.locator('.guide-score')).toContainText('Luffy wins')
+  await page.getByRole('combobox').selectOption({ label: 'Saitama' })
+  await expect(page.locator('.guide-score')).toContainText('Saitama wins')
+  await button(page, 'Profile').click()
+  await expect(page.locator('.skill')).toContainText('Bajrang Gun')
 })

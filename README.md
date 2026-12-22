@@ -23,8 +23,8 @@ Try taking the right card free in the first auction. Then outbid the computer, c
 
 - Auctions, legal actions, timers, private flip screens, review, battle, score breakdown, rematches, local history and text score sharing.
 - Room preview, code entry, rotation and expiry. Copy a link into a second tab on the same origin and browser profile. **FULLZZ** and **LATEZZ** demonstrate unavailable rooms.
-- The 16 emblem cards and arena cover use AI-generated artwork for this prototype. **Deck → Import portraits** accepts up to 20 JPG, PNG or WebP files, up to 6 MB each. Names come from filenames. Selected files stay in this tab and clear on refresh. Shorter imports retain the other emblem slots.
-- Each card slot has a stat profile. The edition and ability vary between games. These are fictional game values. A separate [16-fighter research note](ANIME-COMPARISON.md) compares published feats and their limits.
+- The 16 fighter portraits and arena illustration come from supplied screenshots. Choose a fighter in **Deck** to see a sourced profile, or use **Compare** to try a base matchup. **Deck → Import portraits** accepts up to 20 JPG, PNG or WebP files, up to 6 MB each. Names come from filenames. Selected files stay in this tab and clear on refresh. Shorter imports keep the other fighters. The imported slots use generic abilities.
+- Each built-in fighter keeps a signature move. The match draws an edition that adjusts all five stats by up to two points. The [fighter guide](FIGHTERS.md) gives the sources and explains the game rules. The [earlier comparison](ANIME-COMPARISON.md) covers a different shortlist and some different forms.
 
 **Prototype boundaries.** All opponents are labelled computers. Invitations simulate entry in the same browser. The browser holds the entire local deal, and an actual refresh ends a match. Switching tabs keeps the clock running. Live human opponents, server-enforced privacy, durable reconnects, challenge hosting and production capacity testing are future work. Never use this client simulation as an authoritative multiplayer service.
 
