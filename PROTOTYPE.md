@@ -4,7 +4,7 @@ Both players start with 100 coins. Squad War deals three pairs of fighters. Duel
 
 ## Finding a match
 
-Choose **Quick Play** for a public opponent in the current mode. The search stays open until another player connects or you cancel. Both players must check in before the server starts the clock. A private invite uses a separate room. **Practice** always starts against the computer.
+Choose **Quick Play** for a public opponent in the current mode. After 10 seconds without a rival, you can choose **Play computer**, **Keep searching** or **Quit**. Practice starts only when you choose it and the server confirms you left the queue. If a real match was already confirmed, you enter that match. Both players must check in before the server starts the clock. A private invite uses a separate room. **Practice** always starts against the computer.
 
 ## Player profiles and rating
 

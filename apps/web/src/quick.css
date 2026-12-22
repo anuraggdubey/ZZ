@@ -99,6 +99,11 @@
   text-align: center;
   margin: 13px 0 20px;
 }
+.quick-practice {
+  width: 100%;
+  margin-bottom: 10px;
+  gap: 9px;
+}
 .quick-actions button {
   flex: 1;
   padding: 10px;

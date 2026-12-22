@@ -5,7 +5,7 @@ ZZ is a mobile-first fighter auction. Tap either portrait, enter your bid and wa
 ## Play
 
 - Tap the player avatar in the header to set a unique public name and choose one of the 16 fighter portraits. Your browser holds the access key. Your profile and ranked record live on the server. Clearing site data loses access. There’s no sign-in, recovery flow or automatic transfer to another device.
-- Open [ZZ Arena](https://zz-arena.vercel.app) and tap **Quick Play**. Use **Switch mode** first if you want Duel. Quick Play waits for another person in the selected mode. No code or account is required. You can cancel while searching. When both players connect, a three-second countdown starts.
+- Open [ZZ Arena](https://zz-arena.vercel.app) and tap **Quick Play**. Use **Switch mode** first if you want Duel. Quick Play waits for another person in the selected mode. No code or account is required. After 10 seconds without a rival, choose **Play computer** for unranked practice in the same mode, **Keep searching** or **Quit**. You can cancel while searching. When both players connect, a three-second countdown starts.
 - Choose **Play a friend → Create room**. Send the link or six-character code to one friend. They open the link and tap **Join room**, or enter the code under **Join room**. Both players should be ready when the second joins. An unused invitation expires after ten minutes.
 - Choose **Practice** to face the computer immediately. Both modes use the same [open auction and battle rules](PROTOTYPE.md).
 - Open **Deck** for sourced profiles of all [16 fighters](FIGHTERS.md). **Compare** previews a base matchup. Matches draw editions that can change each stat by up to two points. The portraits and arena illustration come from supplied screenshots.

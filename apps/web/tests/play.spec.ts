@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { createGame } from '../src/game'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const step = (page: Page, ms: number) => page.clock.fastForward(ms)
@@ -157,4 +158,81 @@ test('Computer opens first · suggestion picks that fighter, manual editing stil
   await step(page, 2200)
   await expect(field).toHaveValue('49')
   await expect(totals).toHaveCount(4)
+})
+
+// Keep simulated waiting tickets separate from the live two-browser queue.
+async function waitingQueue(page: Page) {
+  const cancellations: string[] = []
+  await page.route('**/api/room', async (route) => {
+    const data = route.request().postDataJSON()
+    if (data.op !== 'find' && data.op !== 'cancel') return route.continue()
+    if (data.op === 'cancel') cancellations.push(data.token)
+    await route.fulfill({ json: { search: data.op === 'cancel' ? 'cancelled' : 'waiting' } })
+  })
+  return cancellations
+}
+
+test('Quick Play waits 10 seconds then offers an unranked match in the chosen mode', async ({ page }) => {
+  const cancelled = await waitingQueue(page)
+  await button(page, 'Switch mode').click()
+  await page.getByRole('button', { name: /Duel/ }).click()
+  await button(page, 'Quick Play').click()
+  await step(page, 9999)
+  await expect(button(page, 'Play computer')).toHaveCount(0)
+  await step(page, 1)
+  await expect(button(page, 'Play computer')).toBeVisible()
+  await expect(button(page, 'Quit')).toBeInViewport({ ratio: 1 })
+  expect(cancelled).toHaveLength(0)
+  await button(page, 'Play computer').click()
+  await expect(page.locator('.wallets')).toContainText('Computer')
+  await expect(page.locator('.arena-top')).toContainText('Duel')
+  await expect(page.locator('.rivalry-mode')).toHaveCount(0)
+  expect(cancelled).toHaveLength(1)
+})
+
+test('Quick Play can keep searching or quit without starting practice', async ({ page }) => {
+  const cancelled = await waitingQueue(page)
+  await button(page, 'Quick Play').click()
+  await step(page, 10000)
+  await button(page, 'Keep searching').click()
+  await step(page, 20000)
+  await expect(button(page, 'Play computer')).toHaveCount(0)
+  expect(cancelled).toHaveLength(0)
+  await button(page, 'Cancel search').click()
+  await button(page, 'Quick Play').click()
+  await step(page, 10000)
+  await button(page, 'Quit').click()
+  await expect(button(page, 'Quick Play')).toBeVisible()
+  await expect(page.locator('.arena')).toHaveCount(0)
+  expect(new Set(cancelled).size).toBe(2)
+})
+
+test('Practice waits for cancellation and honours an already-confirmed human pairing', async ({ page }) => {
+  let attempts = 0
+  const now = Date.now()
+  const live = {
+    game: createGame('squad', now, 10, 16, 0, true),
+    mode: 'squad',
+    code: 'ABCDEF',
+    version: 1,
+    turn: 0,
+    quick: true,
+    now,
+  }
+  await page.route('**/api/room', async (route) => {
+    const { op } = route.request().postDataJSON()
+    if (op === 'find') return route.fulfill({ json: { search: 'waiting' } })
+    if (op === 'cancel' && ++attempts === 1) return route.abort()
+    if (op === 'cancel' || op === 'sync') return route.fulfill({ json: live })
+    return route.continue()
+  })
+  await button(page, 'Quick Play').click()
+  await step(page, 10000)
+  await button(page, 'Play computer').click()
+  await expect(button(page, 'Retry')).toBeVisible()
+  await expect(page.locator('.arena')).toHaveCount(0)
+  await button(page, 'Retry').click()
+  await expect(page.locator('.rivalry-mode')).toHaveText('Ranked')
+  await expect(page.locator('.wallets')).toContainText('Rival')
+  expect(attempts).toBe(2)
 })
