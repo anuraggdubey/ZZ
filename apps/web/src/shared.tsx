@@ -42,6 +42,7 @@ export function Modal({
 export type Summary = {
   matchId?: string
   live?: boolean
+  quick?: boolean
   mode: Mode
   when: number
   score: string

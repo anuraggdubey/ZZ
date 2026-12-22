@@ -28,19 +28,22 @@ import type { Mode } from './game'
 import Rooms from './Rooms'
 import { remember, resume, type Session } from './live'
 import Match from './Match'
+import QuickPlay, { pendingSearch } from './QuickPlay'
 import FighterGuide from './FighterGuide'
 
-type Panel = 'help' | 'mode' | 'join' | 'create' | 'preview' | 'resume'
+type Panel = 'quick' | 'help' | 'mode' | 'join' | 'create' | 'preview' | 'resume'
 type Page = 'Play' | 'Deck' | 'History'
 const invite = () => location.hash.startsWith('#invite=')
 const pages = { Play: Gamepad2, Deck: Layers3, History }
 
 function App() {
   const [page, visit] = useState<Page>('Play')
-  const [mode, choose] = useState<Mode>('squad')
+  const [mode, choose] = useState<Mode>(() => pendingSearch()?.mode ?? 'squad')
   const [room, bind] = useState<Session | undefined>()
   const [game, play] = useState<Mode | null>(null)
-  const [panel, show] = useState<Panel | null>(invite() ? 'join' : resume() ? 'resume' : null)
+  const [panel, show] = useState<Panel | null>(
+    invite() ? 'join' : pendingSearch() ? 'quick' : resume() ? 'resume' : null,
+  )
   const [enabled, mute] = useState(false)
   const [deck, update] = useState(original)
   const [selected, select] = useState(0)
@@ -83,7 +86,7 @@ function App() {
               remember(null)
               play(null)
               visit('Play')
-              show('create')
+              show(room?.initial.quick ? 'quick' : 'create')
             }}
             mode={game}
             audio={enabled}
@@ -96,7 +99,7 @@ function App() {
               if (room) remember(null)
               play(null)
               visit('Play')
-              show('create')
+              show(room?.initial.quick ? 'quick' : 'create')
             }}
           />
         ) : (
@@ -170,8 +173,8 @@ function App() {
                         {squad ? '~70s' : '~30s'}
                       </div>
                       <div className="actions">
-                        <button className="primary" onClick={() => show(resume() ? 'resume' : 'create')}>
-                          <Zap fill="currentColor" /> {resume() ? 'Resume' : 'Play a friend'}
+                        <button className="primary" onClick={() => show('quick')}>
+                          <Zap fill="currentColor" /> Quick Play
                         </button>
                         <button className="secondary" onClick={() => show('mode')}>
                           <ArrowLeftRight />
@@ -181,6 +184,17 @@ function App() {
                     </div>
                   </section>
                   <div className="room-links">
+                    <button
+                      aria-label={resume() ? 'Resume' : 'Play a friend'}
+                      onClick={() => show(resume() ? 'resume' : 'create')}
+                    >
+                      <Users />
+                      <span>
+                        {resume() ? 'Resume' : 'Play a friend'}
+                        <small>{resume() ? 'Return to your room' : 'Create a private room'}</small>
+                      </span>
+                      <ChevronRight />
+                    </button>
                     <button onClick={() => start(mode)}>
                       <Bot />
                       <span>
@@ -215,42 +229,46 @@ function App() {
                 </>
               )}
             </main>
-            {panel && (
-              <Modal key={panel} close={close} label={panel}>
-                {panel === 'help' ? (
-                  <Rules />
-                ) : panel === 'preview' ? (
-                  <FighterGuide key={selected} id={selected} select={select} />
-                ) : panel === 'mode' ? (
-                  <>
-                    <h2>Choose mode</h2>
-                    {(['squad', 'duel'] as const).map((m) => (
-                      <button
-                        className="option"
-                        aria-pressed={mode === m}
-                        key={m}
-                        onClick={() => {
-                          choose(m)
-                          close()
-                        }}
-                      >
-                        {m === 'squad' ? <Layers3 /> : <Swords />}
-                        <span>
-                          {title(m)}
-                          <small>
-                            {m === 'squad'
-                              ? '3 live auctions · ~70 seconds'
-                              : '1 live auction · ~30 seconds'}
-                          </small>
-                        </span>
-                        {m === mode ? <Check /> : <ChevronRight />}
-                      </button>
-                    ))}
-                  </>
-                ) : (
-                  <Rooms mode={mode} kind={panel} onPlay={start} onClose={close} />
-                )}
-              </Modal>
+            {panel === 'quick' ? (
+              <QuickPlay mode={mode} onPlay={start} onClose={close} />
+            ) : (
+              panel && (
+                <Modal key={panel} close={close} label={panel}>
+                  {panel === 'help' ? (
+                    <Rules />
+                  ) : panel === 'preview' ? (
+                    <FighterGuide key={selected} id={selected} select={select} />
+                  ) : panel === 'mode' ? (
+                    <>
+                      <h2>Choose mode</h2>
+                      {(['squad', 'duel'] as const).map((m) => (
+                        <button
+                          className="option"
+                          aria-pressed={mode === m}
+                          key={m}
+                          onClick={() => {
+                            choose(m)
+                            close()
+                          }}
+                        >
+                          {m === 'squad' ? <Layers3 /> : <Swords />}
+                          <span>
+                            {title(m)}
+                            <small>
+                              {m === 'squad'
+                                ? '3 live auctions · ~70 seconds'
+                                : '1 live auction · ~30 seconds'}
+                            </small>
+                          </span>
+                          {m === mode ? <Check /> : <ChevronRight />}
+                        </button>
+                      ))}
+                    </>
+                  ) : (
+                    <Rooms mode={mode} kind={panel} onPlay={start} onClose={close} />
+                  )}
+                </Modal>
+              )
             )}
           </>
         )}
@@ -284,11 +302,12 @@ function Recent({ back }: { back: () => void }) {
           <p>Last 20 completed matches on this browser, up to 30 days.</p>
           {rows.map((r) => (
             <div key={r.when} className="option">
-              <Bot />
+              {r.live ? <Users /> : <Bot />}
               <span>
                 {title(r.mode)}
                 <small>
-                  {new Date(r.when).toLocaleString()} · {r.live ? 'Friend' : 'Computer'}
+                  {new Date(r.when).toLocaleString()} ·{' '}
+                  {r.quick ? 'Quick Play' : r.live ? 'Friend' : 'Computer'}
                 </small>
               </span>
               {r.outcome} {r.score}
@@ -334,7 +353,10 @@ function Rules() {
         Win more clashes to win the match. Ties go to total points, then remaining coins. If both are equal,
         it’s a draw.
       </p>
-      <small>Play a friend in a room or practice against the computer. All stats are game values.</small>
+      <small>
+        Quick Play pairs you with another player in the same mode. For a private match, choose Play a
+        friend. Practice uses the computer. All stats are game values.
+      </small>
     </>
   )
 }

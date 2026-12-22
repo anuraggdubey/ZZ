@@ -257,11 +257,13 @@ function resultReason(g: Game, round: number | null, name: (id: number) => strin
 
 export function Finish({
   g,
+  quick,
   again,
   next,
   exit,
 }: {
   g: Game
+  quick: boolean
   again: () => void
   next: () => void
   exit: () => void
@@ -384,7 +386,7 @@ export function Finish({
         <button className="primary" onClick={again}>
           {g.humanMatch ? (
             <>
-              <Users /> New room
+              <Users /> {quick ? 'Quick Play' : 'New room'}
             </>
           ) : (
             <>
@@ -392,9 +394,11 @@ export function Finish({
             </>
           )}
         </button>
-        <button className="secondary" onClick={next}>
-          Next match
-        </button>
+        {!quick && (
+          <button className="secondary" onClick={next}>
+            Next match
+          </button>
+        )}
       </div>
       <div className="row">
         <button className="bare" onClick={exit}>

@@ -123,6 +123,7 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
     const item = {
       mode,
       live: !!room,
+      quick: room?.initial.quick,
       matchId: room ? room.code + '-' + g.started : undefined,
       when: Date.now(),
       outcome: outcome(g),
@@ -161,6 +162,11 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
         <section>
           <h1>Match closed</h1>
           <p>{lost}</p>
+          {room?.initial.quick && (
+            <button className="primary" onClick={again}>
+              Quick Play
+            </button>
+          )}
           <button className="primary" onClick={exit}>
             Home
           </button>
@@ -214,7 +220,7 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       ) : phase === 'reveal' ? (
         <Battle g={g} send={send} now={now} />
       ) : phase === 'finished' ? (
-        <Finish g={g} again={again} next={next} exit={exit} />
+        <Finish quick={!!room?.initial.quick} g={g} again={again} next={next} exit={exit} />
       ) : (
         <section>
           <h1>Walkover</h1>
@@ -222,7 +228,7 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
             {g.played[0] ? 'Your opponent never bid.' : 'You didn’t place a bid.'} This match won’t count.
           </p>
           <button className="primary" onClick={again}>
-            {room ? 'New room' : 'Try again'}
+            {room?.initial.quick ? 'Quick Play' : room ? 'New room' : 'Try again'}
           </button>
         </section>
       )}

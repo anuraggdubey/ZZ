@@ -1,0 +1,121 @@
+.quick-ring {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #090b11;
+  border: 1px solid #373945;
+  border-radius: 11px;
+  padding: 22px 0;
+}
+.quick-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      106deg,
+      #086edc99,
+      #054ea458 49.2%,
+      #fff 49.5%,
+      #ffda21 50%,
+      #e1365255 50.8%,
+      #ef3b6299
+    ),
+    url('/art/arena.webp') center / cover;
+  opacity: 0.55;
+}
+.quick-ring > span {
+  color: var(--yellow);
+  font: 36px var(--display);
+  transform: skew(-8deg) rotate(-7deg);
+  -webkit-text-stroke: 6px #101116;
+  paint-order: stroke fill;
+  text-shadow: 0 3px #101116;
+}
+.quick-player {
+  color: #53e2ff;
+  text-align: center;
+  font: 18px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 4px #000;
+}
+.quick-player:last-child {
+  color: #ff968b;
+}
+.quick-player svg {
+  display: block;
+  margin: 0 auto 9px;
+  width: clamp(54px, 16vw, 68px);
+  height: auto;
+  padding: 12px;
+  border-radius: 50%;
+  border: 2px solid;
+  background: #0c0d16;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quick-panel:not([data-status='failed'], [data-status='ending']) .quick-player:last-child svg {
+    animation: quick-wave 1.65s ease-out infinite;
+  }
+  @keyframes quick-wave {
+    from {
+      box-shadow: 0 0 0 0 #ff867ce0;
+    }
+    to {
+      box-shadow: 0 0 0 18px #ff867c00;
+    }
+  }
+}
+.quick-panel h3 {
+  margin: 20px 0 12px;
+  font-size: 26px;
+  text-align: center;
+  transform: skew(-6deg);
+}
+.quick-summary,
+.quick-summary span,
+.quick-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.quick-summary {
+  color: var(--yellow);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  gap: 14px;
+}
+.quick-summary span + span {
+  border-left: 1px solid #505463;
+  padding-left: 14px;
+}
+.quick-panel p {
+  text-align: center;
+  margin: 13px 0 20px;
+}
+.quick-actions button {
+  flex: 1;
+  padding: 10px;
+  white-space: nowrap;
+  font-size: clamp(15px, 4vw, 18px);
+}
+@media (max-height: 470px) {
+  .quick-ring {
+    padding: 7px 0;
+  }
+  .quick-player svg {
+    width: 37px;
+    padding: 5px;
+    margin-bottom: 2px;
+  }
+  .quick-panel h3,
+  .quick-panel p {
+    margin: 8px 0;
+  }
+}
