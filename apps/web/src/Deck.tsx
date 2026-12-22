@@ -1,25 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ImagePlus, RotateCcw } from 'lucide-react'
+import { fighters } from './fighters'
 
 export type Portrait = { name: string; src: string }
-export const original = [
-  'Dragon',
-  'Phoenix',
-  'Oni',
-  'Viper',
-  'Wolf',
-  'Tiger',
-  'Shogun',
-  'Raven',
-  'Scorpion',
-  'Lion',
-  'Bat',
-  'Bull',
-  'Sun',
-  'Moon',
-  'Kraken',
-  'Cobra',
-].map((name, i) => ({ name, src: '/art/' + i + '.webp' }))
+export const original: Portrait[] = fighters.map(({ name }, i) => ({ name, src: '/art/' + i + '.webp' }))
 export const Deck = createContext(original)
 
 export function Face({ id, tag }: { id: number; tag?: string }) {
@@ -28,7 +12,7 @@ export function Face({ id, tag }: { id: number; tag?: string }) {
     <span className="face">
       <img src={item.src} alt="" />
       {tag && <small>{tag}</small>}
-      <strong>{item.name}</strong>
+      <strong className={item.name.length > 8 ? 'long-name' : ''}>{item.name}</strong>
     </span>
   )
 }
@@ -105,8 +89,8 @@ export function Library({
         <span>{deck.length} cards</span>
       </div>
       <p>
-        Preview the cards or add your own portraits. File names become card names. Imports stay in this tab
-        until refresh.
+        Tap a fighter for powers, limits and head-to-head comparisons. Imported portraits use generic moves
+        and last until refresh.
       </p>
       <input
         ref={input}

@@ -182,7 +182,7 @@ nav [aria-current]:after {
   height: 100%;
   object-fit: cover;
   z-index: -2;
-  mask-image: linear-gradient(to right, transparent, black 21%);
+  mask-image: linear-gradient(to right, transparent, #000 24%);
 }
 .hero:before {
   content: '';
@@ -379,7 +379,7 @@ nav [aria-current]:after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 51%, #05050940 64%, #050509ed 100%);
+  background: linear-gradient(transparent 44%, #05050959 65%, #050509f5 100%);
   z-index: -1;
 }
 .face img {
@@ -693,4 +693,30 @@ dialog::backdrop {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+.face strong.long-name {
+  font-size: clamp(13px, 1.28vw, 18px);
+  letter-spacing: 0;
+}
+.pair .face strong.long-name,
+.private .face strong.long-name {
+  font-size: clamp(17px, 4.6vw, 26px);
+}
+.face img[src="/art/7.webp"] + small {
+  top: 55%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.triggered {
+  color: var(--yellow);
+  font-weight: 700;
+}
+.review-cards small,
+.stats strong,
+.clash small {
+  overflow-wrap: anywhere;
+}
+.stats strong svg {
+  flex-shrink: 0;
 }
