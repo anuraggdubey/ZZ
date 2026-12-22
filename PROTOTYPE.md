@@ -2,12 +2,16 @@
 
 Both players start with 100 coins. Squad War deals three pairs of fighters. Duel deals one. Each round is an open auction for the two fighters on screen.
 
+## Finding a match
+
+Choose **Quick Play** for a public opponent in the current mode. The search stays open until another player connects or you cancel. Both players must check in before the server starts the clock. A private invite uses a separate room. **Practice** always starts against the computer.
+
 ## Bidding
 
 1. Tap either portrait and type a whole number of coins. The tap selects a fighter. **Place bid** submits the amount. The minimum opening offer is one coin. Squad War reserves one coin for every later round.
 2. Both players see both bids. A crown marks the leader on each fighter. To raise, enter a new total above the current leader. The server accepts the first valid bid at a price.
 3. You can have one active bid. Bidding on the other fighter releases the previous bid. If your rival was behind on that fighter, they take the lead again.
-4. Bidding opens after a two-second introduction. Each auction lasts 16 seconds. A late bid leaves up to four seconds to respond, with a hard stop at 24 seconds from opening. In live play the server clock decides.
+4. Bidding opens after three seconds in Quick Play and two seconds in private matches or practice. Each auction lasts 16 seconds. A late bid leaves up to four seconds to respond, with a hard stop at 24 seconds from opening. In live play the server clock decides.
 5. When the clock expires, the leader on each fighter pays their own bid. An outbid player pays nothing and scores zero for that clash. An unclaimed fighter leaves the auction. If a player never bids in the entire match, it ends in a walkover without a recorded result.
 
 ## Example Duel
@@ -29,6 +33,6 @@ If A stays on Zoro at 17, B wins Zoro for 24. A keeps all 100 coins and has an e
 
 ## Usability review
 
-Give five new testers a phone without a walkthrough. Observe whether they can invite a friend, bid an exact amount, identify the leader, switch after being outbid and explain their final wallet. Ask what they would change on replay. Test a refresh during bidding and measure whether the on-screen keyboard obscures offers. Record human findings separately from automation.
+Give five new testers a phone without a walkthrough. Observe whether they can find a rival with Quick Play, invite a friend, bid an exact amount, identify the leader, switch after being outbid and explain their final wallet. Ask what they would change on replay. Test a refresh during bidding and measure whether the on-screen keyboard obscures offers. Record human findings separately from automation.
 
 Before a wider release, review 100 first games and interview ten people, including people who quit or lost. Target 80% completion and 40% of completers starting again within ten minutes. Report second completions separately by first result and opponent type. These targets still need human playtesting.
