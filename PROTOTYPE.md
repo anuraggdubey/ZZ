@@ -6,6 +6,12 @@ Both players start with 100 coins. Squad War deals three pairs of fighters. Duel
 
 Choose **Quick Play** for a public opponent in the current mode. The search stays open until another player connects or you cancel. Both players must check in before the server starts the clock. A private invite uses a separate room. **Practice** always starts against the computer.
 
+## Player profiles and rating
+
+Tap the avatar above the arena to edit your name and portrait. During a live match, both players can see the other’s ranked record and position. Opening a profile keeps the timer running.
+
+Scored Quick Play matches affect one shared Elo rating across both modes. Private invitations, practice and walkovers leave that rating unchanged. After both players have bid, leaving Quick Play locks the departing player's bids. The other player can finish the match. The results screen and [leaderboard](README.md#competition) show the updated record.
+
 ## Bidding
 
 1. Tap either portrait and type a whole number of coins. The tap selects a fighter. **Place bid** submits the amount. The minimum opening offer is one coin. Squad War reserves one coin for every later round.

@@ -6,6 +6,16 @@ test('live room · two independent devices see competing bids and can switch', a
   const friend = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
     await page.goto('/')
+    await button(page, 'Player profile').click()
+    const picker = page.getByLabel('Player name')
+    const guestName = await picker.inputValue({ timeout: 15000 })
+    const name = 'Nova_' + Date.now().toString().slice(-7)
+    await picker.fill(name)
+    await button(page, 'Choose Gojo').click()
+    await button(page, 'Save profile').click()
+    await expect(page.locator('.profile-confirm')).toBeVisible({ timeout: 12000 })
+    await page.reload()
+    await expect(page.locator('.my-player')).toContainText(name, { timeout: 12000 })
     await button(page, 'Switch mode').click()
     await page.getByRole('button', { name: /Duel/ }).click()
     await button(page, 'Play a friend').click()
@@ -25,6 +35,9 @@ test('live room · two independent devices see competing bids and can switch', a
       'aria-label',
       (await fighter(page, 1).getAttribute('aria-label')) as string,
     )
+    await expect(friend.locator('.rivalry-name').last()).toHaveText(name)
+    await expect(friend.locator('.rivalry-card img').last()).toHaveAttribute('src', '/art/4.webp')
+    await expect(page.locator('.rivalry-mode')).toHaveText('Friendly')
     async function bid(p: Page, i: number, value: string) {
       await fighter(p, i).click()
       await p.getByLabel('Bid amount').fill(value)
@@ -47,6 +60,15 @@ test('live room · two independent devices see competing bids and can switch', a
     const points = (p: Page) => p.locator('.versus-row b').allTextContents()
     expect(await points(page)).toHaveLength(2)
     expect(await points(friend)).toEqual((await points(page)).reverse())
+    await expect(page.locator('.rating-change')).toHaveCount(0)
+    await button(page, 'Home').click()
+    await button(page, 'Leaderboard').click()
+    await expect(page.locator('.player-rank')).toHaveText('Unranked')
+    await expect(page.locator('.stat-card dd')).toHaveText(['0', '0', '0', '—'])
+    await button(page, 'Player profile').click()
+    await picker.fill(guestName)
+    await button(page, 'Save profile').click()
+    await expect(page.locator('.profile-confirm')).toBeVisible()
   } finally {
     await friend.close()
   }

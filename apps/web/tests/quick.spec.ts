@@ -23,6 +23,15 @@ test('Quick Play pairs two devices for a Duel and preserves their bids through r
   const rival = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
     await Promise.all([page.goto('/'), rival.goto('/')])
+    const names = ['Rook_' + Date.now().toString().slice(-6), 'Mako_' + Date.now().toString().slice(-6)]
+    for (const [index, client] of [page, rival].entries()) {
+      await button(client, 'Player profile').click()
+      await client.getByLabel('Player name').fill(names[index])
+      await button(client, index ? 'Choose Zoro' : 'Choose Luffy').click()
+      await button(client, 'Save profile').click()
+      await expect(client.locator('.profile-confirm')).toBeVisible()
+      await button(client, 'Play').click()
+    }
     await Promise.all([chooseDuel(page), chooseDuel(rival)])
     await button(page, 'Quick Play').click()
     await expect(button(page, 'Cancel search')).toBeVisible({ timeout: 12000 })
@@ -30,6 +39,12 @@ test('Quick Play pairs two devices for a Duel and preserves their bids through r
     for (const player of [page, rival]) {
       await expect(player.locator('.auction-round')).toContainText('Round 1 / 1', { timeout: 15000 })
     }
+    await expect(page.locator('.wallets .rivalry-name')).toHaveText(names)
+    await expect(rival.locator('.wallets .rivalry-name')).toHaveText([...names].reverse())
+    await page.getByRole('button', { name: /Rival profile/ }).click()
+    await expect(page.getByRole('dialog')).toContainText(names[1])
+    await expect(page.getByRole('dialog')).toContainText('1000 Elo')
+    await button(page, 'Close').click()
     await bid(page, 0, '13')
     await expect(prices(rival, 0)).toHaveText(['—', '13'])
     await bid(rival, 0, '21')
@@ -47,7 +62,22 @@ test('Quick Play pairs two devices for a Duel and preserves their bids through r
     await expect(rival.locator('.versus-row small')).toContainText(['Paid 21', 'Paid 8'])
     const scores = await page.locator('.versus-row b').allTextContents()
     expect(scores).toHaveLength(2)
-    await expect(rival.locator('.versus-row b')).toHaveText(scores.reverse())
+    await expect(rival.locator('.versus-row b')).toHaveText([...scores].reverse())
+    // A tied clash is decided by the 92–79 coin balance for this fixture.
+    const sign = Math.sign(Number(scores[0]) - Number(scores[1])) || 1
+    const delta = (s: number) => (s === 0 ? '0' : s > 0 ? '+16' : '-16')
+    await expect(page.locator('.rating-change')).toHaveText([delta(sign), delta(-sign)])
+    await expect(rival.locator('.rating-change')).toHaveText([delta(-sign), delta(sign)])
+    await rival.reload()
+    await expect(rival.locator('.finish .rivalry-name')).toHaveText([...names].reverse())
+    await button(rival, 'Home').click()
+    await button(rival, 'Leaderboard').click()
+    await expect(rival.locator('.player-rating')).toContainText(String(1000 - 16 * sign))
+    await expect(rival.locator('.player-rank')).toContainText('Rank #')
+    await expect(rival.locator('.stat-card dd').first()).toHaveText(sign < 0 ? '1' : '0')
+    await button(rival, 'View ' + names[0]).click()
+    await expect(rival.getByRole('dialog')).toContainText('1 scored Quick Play match')
+    await expect(rival.getByRole('dialog').locator('dd').nth(1)).toHaveText(sign < 0 ? '1' : '0')
     if (!process.env.ZZ_LIVE_URL) {
       await button(page, 'Quick Play').click()
       await expect(page.locator('.quick-summary')).toContainText('Duel')
