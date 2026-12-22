@@ -15,11 +15,20 @@ export type Room = {
   host: string
   guest?: string
   game?: Game
+  quick?: boolean
   closed?: boolean
   turns: [number, number]
 }
 export type Row = { state: Room; version: number; now: number; expires: number }
+export type Queue = (
+  mode: Mode,
+  ticket: string,
+  player: string,
+  cancel: boolean,
+  code: string,
+) => Promise<string>
 export interface Store {
+  queue: Queue
   create(code: string, state: Room): Promise<Row | null>
   read(code: string): Promise<Row | null>
   save(code: string, row: Row, state: Room, extend: boolean, before: number): Promise<boolean>
@@ -74,7 +83,20 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
     }
     return { error: 'Please try again.' }
   }
-  const { code } = data
+  let { code } = data
+  if (op === 'find' || op === 'cancel') {
+    const { player } = data
+    if (
+      (mode !== 'duel' && mode !== 'squad') ||
+      typeof player !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(player)
+    )
+      return { error: 'Invalid search.' }
+    const browser = createHash('sha256').update(player).digest('hex')
+    const result = await store.queue(mode, digest, browser, op === 'cancel', newCode())
+    if (result === 'waiting' || result === 'connecting' || result === 'cancelled') return { search: result }
+    code = result
+  }
   if (typeof code !== 'string' || !/^[A-HJ-NP-Z2-9]{6}$/.test(code))
     return { error: 'Check your six-character code.' }
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -94,6 +116,13 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
       changed = extend = true
     } else if (!host && state.guest !== digest) {
       return { error: state.guest ? 'Room full. Both seats are taken.' : 'This seat is unavailable.' }
+    }
+    // Both tickets are bound atomically. Start only once, even if both
+    // browsers receive the match on the same clock tick.
+    if (next.quick && !next.game && next.guest) {
+      next.game = createGame(state.mode, now, randomInt(2 ** 32), 16, 0, true)
+      next.game.deadline = next.game.hardEnd = now + 3000
+      changed = true
     }
     if (next.game) {
       let g = advance(next.game, now)
@@ -123,6 +152,7 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
     return {
       code,
       mode: next.mode,
+      quick: next.quick,
       now,
       expires: row.expires,
       version: row.version + Number(changed),

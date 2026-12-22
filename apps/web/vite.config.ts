@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { roomRequest, type Store, type Row } from './server/rooms.ts'
+import { memoryQueue } from './server/memoryQueue.ts'
 
 // The dev server exercises the same two-seat protocol without a database.
 // Vercel uses api/room.ts and PostgreSQL instead.
@@ -11,6 +12,7 @@ export default defineConfig({
       configureServer(server) {
         const rooms = new Map<string, Row>()
         const memory: Store = {
+          queue: memoryQueue(rooms),
           async create(code, state) {
             const now = Date.now()
             for (const [key, row] of rooms) if (row.expires <= now) rooms.delete(key)

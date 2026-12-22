@@ -6,6 +6,10 @@ function postgres(url: string): Store {
   const fields = sql`state, version, floor(extract(epoch from clock_timestamp())*1000)::float8 as now,
     floor(extract(epoch from expires_at)*1000)::float8 as expires`
   return {
+    async queue(mode, ticket, player, cancel, code) {
+      const [row] = await sql`select arena_find(${mode},${ticket},${player},${cancel},${code}) as result`
+      return row.result as string
+    },
     async create(code, state) {
       const rows = await sql`with cleanup as (
           delete from arena_rooms where code in (select code from arena_rooms where expires_at<=now() limit 32)

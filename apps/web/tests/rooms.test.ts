@@ -6,6 +6,9 @@ test('two authenticated seats, atomic bids, projected hands, retry and mirrored 
   let now = 10000
   let row: Row | null = null
   const store: Store = {
+    async queue() {
+      throw Error('Private rooms must bypass matchmaking')
+    },
     async create(code, state) {
       return (row = { state, version: 1, now, expires: now + 600000 })
     },
