@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Check, Coins, Crown, Gavel, Radio, Zap } from 'lucide-react'
 import { Deck, Face } from './Deck'
 import { leading, maxBid, type Action, type Game, type Seat } from './game'
-import { abilityText, fighters } from './fighters'
+import { skills } from './moves'
 import { sound } from './shared'
 import { suggestedTotals } from './bidSuggestions'
 import './auction.css'
@@ -140,7 +140,7 @@ export default function Auction({ g, now, send, pending, audio }: AuctionProps) 
           const leader = leading(g, side)
           const active = selected === side
           const card = pair[side]
-          const move = g.humanMatch ? fighters[card.id].move : card.ability
+          const moves = skills(card.custom ? 16 : card.id)
           return (
             <button
               key={side}
@@ -155,9 +155,11 @@ export default function Auction({ g, now, send, pending, audio }: AuctionProps) 
               <span className="auction-move" id={'move-' + side}>
                 <strong>
                   <Zap size={12} fill="currentColor" />
-                  {move}
+                  {moves[2].name}
                 </strong>
-                <span>+3 if {abilityText(move)}</span>
+                <span>
+                  {moves[0].name} · {moves[1].name}
+                </span>
               </span>
               {active && (
                 <span className="auction-check">

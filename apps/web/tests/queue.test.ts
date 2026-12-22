@@ -158,16 +158,45 @@ test('Public profiles bind to search credentials and results commit exactly once
   )
   assert.equal(blocked.game.bids[0].amount, 39)
   step(40000)
+  const punch = (id: string) =>
+    roomRequest(
+      {
+        op: 'move',
+        code,
+        token: id.repeat(64),
+        turn: 1,
+        phase: 'fight',
+        round: 0,
+        action: { type: 'fight', input: 'punch' },
+      },
+      store,
+    )
+  const absent = await punch('b')
+  assert.equal(absent.game.phase, 'fight')
+  assert.equal(absent.turn, 1)
+  assert.equal(absent.game.fight.sequence, 0)
+  const strike = await punch('a')
+  assert.equal(strike.turn, 2)
+  assert.equal(strike.game.fight.sequence, 1)
+  assert.equal(strike.game.awards[0][0], null)
+  assert.equal(strike.game.fight.players[0].team.length, 1)
+  assert.equal(strike.changes, undefined)
+  step(63000)
   const [a, b] = await Promise.all([move('a', 'sync'), move('b', 'sync')])
-  assert.deepEqual(a.changes, [-16, 16])
-  assert.deepEqual(b.changes, [16, -16])
+  assert.equal(a.game.phase, 'finished')
+  assert.deepEqual(a.game.result.wins, [1, 0])
+  assert.equal(a.game.result.winner, 0)
+  assert.equal(b.game.result.winner, 1)
+  assert.deepEqual(a.changes, [16, -16])
+  assert.deepEqual(b.changes, [-16, 16])
   assert.equal(a.players[0].name, 'Bravo')
-  assert.equal(b.players[0].rank, 1)
+  assert.equal(b.players[0].rank, 2)
   await move('a', 'sync')
   const result = await arenaRequest({ op: 'standings', player }, store)
-  assert.equal(result.me.losses, 1)
-  assert.equal(result.me.rating, 984)
-  assert.equal(result.me.rank, 2)
+  assert.equal(result.me.wins, 1)
+  assert.equal(result.me.losses, 0)
+  assert.equal(result.me.rating, 1016)
+  assert.equal(result.me.rank, 1)
   assert.deepEqual(
     result.leaders.map((p) => p.rating),
     [1016, 984],

@@ -1,4 +1,5 @@
 import type { Profile, Standings } from '../src/profiles.ts'
+import { mirrorFight, inputs } from '../src/combat.ts'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import {
   act,
@@ -65,7 +66,7 @@ export function view(g: Game, seat: Seat) {
     wallets: pair(g.wallets),
     paid: pair(g.paid),
     ready: pair(g.ready),
-    skipped: pair(g.skipped),
+    fight: g.fight && (seat ? mirrorFight(g.fight) : g.fight),
     awards: [g.awards[seat], r ? g.awards[rival] : g.awards[rival].map((c) => c && identity(c))],
     result: r && {
       winner: r.winner === null ? null : r.winner === seat ? 0 : 1,
@@ -170,8 +171,11 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
       if (op === 'move' && !next.left?.[seat]) {
         const a = data.action as Action
         if (data.turn !== state.turns[seat] || data.round !== g.round || data.phase !== g.phase) {
-          message = 'The auction changed. Check the current bids.'
-        } else if (a && ['bid', 'ready', 'skip'].includes(a.type)) {
+          message = 'The match has moved on.'
+        } else if (
+          a &&
+          (a.type === 'bid' || a.type === 'ready' || (a.type === 'fight' && inputs.includes(a.input)))
+        ) {
           const updated = act(g, a, now, seat)
           if (updated !== g) {
             before = g.deadline
@@ -179,7 +183,7 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
             next.turns = [...state.turns]
             next.turns[seat]++
             changed = true
-          } else message = 'Bid unavailable. Check the leader and your wallet.'
+          } else if (a.type !== 'fight') message = 'Bid unavailable. Check the leader and your wallet.'
         }
       }
       next.game = g

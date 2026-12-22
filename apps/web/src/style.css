@@ -291,7 +291,7 @@ nav [aria-current]:after {
 }
 .room-links {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   margin: 18px 0 28px;
 }
@@ -305,6 +305,8 @@ nav [aria-current]:after {
   padding: 20px 26px;
 }
 .room-links button {
+  padding: 16px 12px;
+  gap:10px;
   background-image: repeating-linear-gradient(-55deg, #ffffff06 0 8px, transparent 8px 15px);
   background-size: 94px 100%;
   background-repeat: no-repeat;
@@ -700,10 +702,11 @@ dialog::backdrop {
 @media (max-width: 600px) {
   .room-links {
     gap: 7px;
+    grid-template-columns: repeat(2, minmax(0,1fr));
   }
   .room-links button {
     padding: 11px 1px;
-    flex-direction: column;
+    flex-direction: row;
     gap: 7px;
   }
   .room-links span {

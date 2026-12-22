@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 test('live room · two independent devices see competing bids and can switch', async ({ page, browser }) => {
-  test.setTimeout(70000)
+  test.setTimeout(148000)
   const friend = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
     await page.goto('/')
@@ -64,11 +64,30 @@ test('live room · two independent devices see competing bids and can switch', a
     await expect(prices(friend, 1)).toHaveText(['24', '—'])
     await expect(page.locator('.flip')).toContainText('You paid 9', { timeout: 25000 })
     await expect(friend.locator('.wallets b')).toHaveText(['76', '91'])
-    await expect(page.locator('.finish')).toBeVisible({ timeout: 20000 })
-    await expect(friend.locator('.finish')).toBeVisible()
+    for (const client of [page, friend]) {
+      await expect(button(client, 'Punch')).toBeEnabled({ timeout: 18000 })
+      await expect(client.locator('.fight-score b')).toHaveText(['0', '0'])
+    }
+    // The two moves go to separate seats without waiting for a turn.
+    await Promise.all([button(page, 'Punch').click(), button(friend, 'Punch').click()])
+    for (const client of [page, friend]) {
+      await expect(client.locator('.fight-buffs span')).toHaveText([/1 hit/, /1 hit/], { timeout: 12000 })
+    }
+    await button(friend, 'Kick').click()
+    await expect(page.locator('.fight-buffs span')).toHaveText([/1 hit/, /2 hits/], { timeout: 12000 })
+    const damage = await page.locator('.fight-score b').allTextContents()
+    expect(Number(damage[1])).toBeGreaterThan(Number(damage[0]))
+    await expect(friend.locator('.fight-score b')).toHaveText([...damage].reverse())
+    await friend.reload()
+    await expect(friend.locator('.fight-score b')).toHaveText([...damage].reverse(), { timeout: 15000 })
+    await expect(page.locator('.finish')).toBeVisible({ timeout: 72000 })
+    await expect(friend.locator('.finish')).toBeVisible({ timeout: 12000 })
     const points = (p: Page) => p.locator('.versus-row b').allTextContents()
-    expect(await points(page)).toHaveLength(2)
+    expect(await points(page)).toEqual(damage)
     expect(await points(friend)).toEqual((await points(page)).reverse())
+    await expect(page.locator('.versus-row small')).toHaveText(['Paid 9', 'Paid 24'])
+    await expect(page.locator('.finish-banner h1')).toContainText('Defeat')
+    await expect(friend.locator('.finish-banner h1')).toContainText('Victory')
     await expect(page.locator('.rating-change')).toHaveCount(0)
     await button(page, 'Home').click()
     await button(page, 'Leaderboard').click()

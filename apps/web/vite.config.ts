@@ -6,6 +6,7 @@ import { memoryQueue } from './server/memoryQueue.ts'
 // The dev server exercises the same two-seat protocol without a database.
 // Vercel uses api/room.ts and PostgreSQL instead.
 export default defineConfig({
+  optimizeDeps: { include: ['three'] },
   plugins: [
     {
       name: 'local-rooms',

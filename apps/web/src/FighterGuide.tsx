@@ -73,7 +73,7 @@ function Compare({ id, available }: { id: number; available: number[] }) {
         <Skill fighter={fighters[id]} />
         <Skill fighter={fighters[rival]} />
       </div>
-      <p>Practice clash using base editions and zero coins. A live auction can change the result.</p>
+      <p>Base stat comparison only. Live fights are decided by the damage you deal in 60 seconds.</p>
     </>
   )
 }

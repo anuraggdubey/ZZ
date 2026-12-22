@@ -34,9 +34,10 @@ import { remember, resume, standings, type Session } from './live'
 import Match from './Match'
 import QuickPlay, { pendingSearch } from './QuickPlay'
 import FighterGuide from './FighterGuide'
+import Training from './arena/Training'
 import './navigation.css'
 
-type Panel = 'quick' | 'help' | 'mode' | 'join' | 'create' | 'preview' | 'resume'
+type Panel = 'quick' | 'help' | 'mode' | 'join' | 'create' | 'preview' | 'resume' | 'training'
 type Page = 'Play' | 'Deck' | 'History' | 'Leaderboard' | 'Profile'
 const invite = () => location.hash.startsWith('#invite=')
 const pages = { Play: Gamepad2, Deck: Layers3, Leaderboard: Trophy, History }
@@ -46,6 +47,7 @@ function App() {
   const [mode, choose] = useState<Mode>(() => pendingSearch()?.mode ?? 'squad')
   const [room, bind] = useState<Session | undefined>()
   const [game, play] = useState<Mode | null>(null)
+  const [training, train] = useState<[number, number]>()
   const [panel, show] = useState<Panel | null>(
     invite() ? 'join' : pendingSearch() ? 'quick' : resume() ? 'resume' : null,
   )
@@ -95,6 +97,7 @@ function App() {
     update(cards)
   }
   const start = (m: Mode, seat?: Session) => {
+    train(undefined)
     close()
     choose(m)
     bind(seat)
@@ -110,14 +113,20 @@ function App() {
     return () => window.removeEventListener('hashchange', read)
   }, [game])
   return (
-    <Deck.Provider value={game && room ? original : deck}>
+    <Deck.Provider value={game && (room || training) ? original : deck}>
       <div
         onClickCapture={(e) => {
-          if (enabled && (e.target as Element).closest('button')) sound()
+          if (
+            enabled &&
+            (e.target as Element).closest('button') &&
+            !(e.target as Element).closest('.fight-screen')
+          )
+            sound()
         }}
       >
         {game ? (
           <Match
+            training={training}
             room={room}
             newRoom={() => {
               remember(null)
@@ -133,6 +142,11 @@ function App() {
               visit('Play')
             }}
             next={() => {
+              if (training) {
+                play(null)
+                show('training')
+                return
+              }
               if (room) remember(null)
               play(null)
               visit('Play')
@@ -224,10 +238,10 @@ function App() {
                         {squad ? '3 auctions' : '1 auction'}
                         <b />
                         <Swords />
-                        {squad ? '3 clashes' : '1 clash'}
+                        3D fight
                         <b />
                         <Clock3 />
-                        {squad ? '~70s' : '~30s'}
+                        60s
                       </div>
                       <div className="actions">
                         <button className="primary" onClick={() => show('quick')}>
@@ -241,6 +255,13 @@ function App() {
                     </div>
                   </section>
                   <div className="room-links">
+                    <button onClick={() => show('training')}>
+                      <Gamepad2 />
+                      <span>
+                        Training<small>Pick fighters · Fight now</small>
+                      </span>
+                      <ChevronRight />
+                    </button>
                     <button
                       aria-label={resume() ? 'Resume' : 'Play a friend'}
                       onClick={() => show(resume() ? 'resume' : 'create')}
@@ -291,7 +312,14 @@ function App() {
             ) : (
               panel && (
                 <Modal key={panel} close={close} label={panel}>
-                  {panel === 'help' ? (
+                  {panel === 'training' ? (
+                    <Training
+                      play={(a, b) => {
+                        start('duel')
+                        train([a, b])
+                      }}
+                    />
+                  ) : panel === 'help' ? (
                     <Rules />
                   ) : panel === 'preview' ? (
                     <FighterGuide key={selected} id={selected} select={select} />
@@ -312,9 +340,7 @@ function App() {
                           <span>
                             {title(m)}
                             <small>
-                              {m === 'squad'
-                                ? '3 live auctions · ~70 seconds'
-                                : '1 live auction · ~30 seconds'}
+                              {m === 'squad' ? '3 auctions · 60s tag fight' : '1 auction · 60s fight'}
                             </small>
                           </span>
                           {m === mode ? <Check /> : <ChevronRight />}
@@ -400,16 +426,16 @@ function Rules() {
       <h3>Beat the clock</h3>
       <p>
         When time runs out, only the highest bidder on each fighter pays. If you’re outbid or skip bidding,
-        you have no fighter for that clash. Late bids can extend the auction up to 24 seconds.
+        you miss that pick. Late bids can extend the auction up to 24 seconds.
       </p>
-      <h3>Flip and fight</h3>
+      <h3>Fight for 60 seconds</h3>
       <p>
-        Only you see your stats until battle. Every 10 coins left adds 1 point to each clash, up to 3. An
-        active ability adds 3.
+        Only you see your stats until battle. Tag between won fighters in Squad War. If you bid but won no
+        one, the unclaimed fighter steps in with each stat reduced by 10. No bids means a walkover.
       </p>
       <p>
-        Win more clashes to win the match. Ties go to total points, then remaining coins. If both are equal,
-        it’s a draw.
+        Both players fight simultaneously. Move in, guard, punch, kick and use your three techniques. Most
+        damage wins. More hits break a tie, then it’s a draw. Use Training to try any fighter.
       </p>
       <small>
         Quick Play is ranked. Both modes count toward your Elo and leaderboard position. Private matches,

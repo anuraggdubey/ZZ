@@ -7,7 +7,6 @@ import {
   LockKeyhole,
   RotateCcw,
   Share2,
-  SkipForward,
   Swords,
   Trophy,
   Users,
@@ -17,7 +16,8 @@ import type { Action, Card, Game } from './game'
 import type { Profile } from './profiles'
 import { Deck, Face } from './Deck'
 import { Modal, title } from './shared'
-import { abilityText, statNames } from './fighters'
+import { statNames } from './fighters'
+import { skills } from './moves'
 import './showdown.css'
 
 type Command = (action: Action) => void
@@ -140,9 +140,14 @@ export function Stats({ card }: { card: Card }) {
       ))}
       <strong>
         <Zap size={15} fill="currentColor" />
-        {card.ability} +3
+        {skills(card.custom ? 16 : card.id)[2].name}
       </strong>
-      <small>{abilityText(card.ability)}</small>
+      <small>
+        {skills(card.custom ? 16 : card.id)
+          .slice(0, 2)
+          .map((s) => s.name)
+          .join(' · ')}
+      </small>
     </div>
   )
 }
@@ -189,7 +194,7 @@ export function Flip({ g }: { g: Game }) {
             {rival ? <Face id={rival.id} /> : <EmptySlot />}
             <div>
               <strong>{bid ? 'Your bid · ' + bid.amount : 'Time ran out'}</strong>
-              <p>No charge. Your slot stays empty for clash {g.round + 1}.</p>
+              <p>No charge. Win another auction to add a fighter.</p>
             </div>
           </div>
         </>
@@ -216,12 +221,12 @@ export function Review({ g, send, show }: { g: Game; send: Command; show: (card:
           card ? (
             <button key={i} className="tile" onClick={() => show(card)}>
               <Face id={card.id} tag={String(card.rating) + ' OVR'} />
-              <small>{card.ability}</small>
+              <small>{skills(card.custom ? 16 : card.id)[2].name}</small>
             </button>
           ) : (
             <div className="vacant" key={i}>
               <EmptySlot />
-              <small>Clash {i + 1}</small>
+              <small>Round {i + 1}</small>
             </div>
           ),
         )}
@@ -238,6 +243,13 @@ export function Review({ g, send, show }: { g: Game; send: Command; show: (card:
           ),
         )}
       </div>
+      <p>
+        {g.awards[0].some(Boolean)
+          ? 'Deal the most damage in 60 seconds.'
+          : g.played[0]
+            ? 'No picks. Fight with a weaker stand-in.'
+            : 'No bids. This match won’t count.'}
+      </p>
       <button className="primary" disabled={g.ready[0]} onClick={() => send({ type: 'ready' })}>
         {g.ready[0] ? (
           <>
@@ -251,104 +263,6 @@ export function Review({ g, send, show }: { g: Game; send: Command; show: (card:
         )}
       </button>
     </section>
-  )
-}
-
-export function Battle({ g, send, now }: { g: Game; send: Command; now: number }) {
-  const { clashes } = g.result!
-  const duration = Math.max(1, g.deadline - g.started)
-  const i = Math.min(
-    clashes.length - 1,
-    Math.floor((Math.max(0, now - g.started) * clashes.length) / duration),
-  )
-  const [a, b] = clashes[i]
-  const winner = a.total === b.total ? null : a.total > b.total ? 0 : 1
-  const contested = g.awards[0][i] && g.awards[1][i]
-  const headline =
-    winner === null
-      ? contested
-        ? 'Even clash'
-        : 'No contest'
-      : winner === 0
-        ? 'You win'
-        : opponent(g) + ' wins'
-  return (
-    <section className="showdown battle">
-      <div className="kicker">
-        Clash {i + 1} / {clashes.length}
-      </div>
-      <div className="clash-splash" key={i}>
-        <h1 aria-live="polite">{headline}</h1>
-        <div className="pair clash">
-          {sides.map((s) => {
-            const card = g.awards[s][i]
-            const score = clashes[i][s]
-            return (
-              <div key={s} className={winner === s ? 'won' : winner === null ? '' : 'lost'}>
-                {card ? <Face id={card.id} tag={s ? opponent(g) : 'You'} /> : <EmptySlot />}
-                <b>{score.total}</b>
-                {card ? (
-                  <small>
-                    {score.base} base + {score.reserve} reserve
-                    <br />
-                    {contested ? (
-                      <span className={score.ability ? 'triggered' : ''}>
-                        {card.ability} {score.ability ? '+3' : '· inactive'}
-                      </span>
-                    ) : (
-                      'Uncontested'
-                    )}
-                  </small>
-                ) : (
-                  <small>Empty slot</small>
-                )}
-              </div>
-            )
-          })}
-          <span>VS</span>
-        </div>
-      </div>
-      <button className="bare" disabled={g.skipped[0]} onClick={() => send({ type: 'skip' })}>
-        {g.skipped[0] ? 'Waiting for rival' : 'Skip battle'} <SkipForward />
-      </button>
-    </section>
-  )
-}
-
-function highlightRound(g: Game) {
-  const result = g.result!
-  const seat = result.winner
-  if (seat === null) return null
-  const decisive = result.clashes.findIndex(
-    (pair) => pair[seat].decisive && pair[seat].total > pair[1 - seat].total,
-  )
-  return decisive >= 0 ? decisive : result.mvp
-}
-
-function resultReason(g: Game, round: number | null, name: (id: number) => string) {
-  const r = g.result!
-  const seat = r.winner
-  if (seat === null) return 'Clashes, points and coins were all equal.'
-  const who = seat === 0 ? 'You' : opponent(g)
-  if (r.decidedBy === 'points')
-    return 'Tied clashes. ' + who + ' won on points, ' + r.totals.join('–') + '.'
-  if (r.decidedBy === 'coins')
-    return 'Tied on points. ' + who + ' saved more coins, ' + g.wallets.join('–') + '.'
-  if (round === null) return who + ' won more clashes.'
-  const card = g.awards[seat][round]
-  if (!card) return who + ' won more clashes.'
-  const fighter = name(card.id)
-  if (!g.awards[1 - seat][round]) return fighter + ' won clash ' + (round + 1) + ' uncontested.'
-  const pair = r.clashes[round]
-  const margin = pair[seat].total - pair[1 - seat].total
-  return (
-    fighter +
-    (pair[seat].decisive ? ' used ' + card.ability + ' and won' : ' won') +
-    ' clash ' +
-    (round + 1) +
-    ' by ' +
-    margin +
-    (margin === 1 ? ' point.' : ' points.')
   )
 }
 
@@ -373,10 +287,14 @@ export function Finish({
   const [copied, set] = useState(false)
   const deck = useContext(Deck)
   const result = g.result!
-  const bargain = result.bargain[0]
-  const round = highlightRound(g)
-  const star = result.winner !== null && round !== null ? g.awards[result.winner][round] : null
-  const deal = bargain === null ? null : g.awards[0][bargain]
+  const playersInFight = g.fight!.players
+  const star = result.winner === null ? null : playersInFight[result.winner]
+  const reason =
+    result.decidedBy === 'hits'
+      ? 'Damage tied. More hits won the fight.'
+      : result.winner === null
+        ? 'Damage and hits were equal.'
+        : 'Most damage in 60 seconds.'
   const message =
     'ZZ · ' +
     title(g.mode) +
@@ -385,7 +303,8 @@ export function Finish({
     ' · ' +
     outcome(g) +
     ' ' +
-    result.wins.join('–')
+    result.totals.join('–') +
+    ' damage'
   async function copy() {
     try {
       await navigator.clipboard.writeText(message)
@@ -397,92 +316,57 @@ export function Finish({
   return (
     <section className="showdown finish">
       <div className="finish-banner">
-        {star && <img alt="" src={deck[star.id].src} />}
+        {star && <img alt="" src={deck[star.team[star.active].id].src} />}
         <div className="kicker">
           <Trophy size={18} /> Final result
         </div>
         <h1>
-          {outcome(g)} <em>{result.wins.join('–')}</em>
+          {outcome(g)} <em>{result.totals.join('–')}</em>
         </h1>
       </div>
-      <p aria-live="polite">{resultReason(g, round, (id) => deck[id].name)}</p>
+      <p aria-live="polite">{reason}</p>
       {players && (
         <div className="rivalry-result">
           <PlayerPair players={players} quick={quick} changes={changes} />
         </div>
       )}
       <div className="score-label">
-        <span>You · {coins(g.wallets[0])}</span>
+        <span>You · {result.wins[0]} hits</span>
         <span>
-          {opponent(g)} · {coins(g.wallets[1])}
+          {opponent(g)} · {result.wins[1]} hits
         </span>
       </div>
-      {result.clashes.map((pair, i) => (
-        <div key={i} className="versus-row">
-          {sides.map((s) => {
-            const card = g.awards[s][i]
-            const sc = pair[s]
-            const won = sc.total > pair[1 - s].total
-            return (
-              <div key={s} className={won ? 'round-won' : ''}>
-                {card ? (
-                  <>
-                    <img src={deck[card.id].src} alt="" />
-                    <span>
-                      {deck[card.id].name}
-                      <small>
-                        Paid {g.paid[s][i]}
-                        {sc.ability ? ' · ' + card.ability + ' +3' : ''}
-                      </small>
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Ban aria-hidden="true" size={18} />
-                    <span>No fighter</span>
-                  </>
-                )}
-                <b className={won ? 'gold' : ''}>{sc.total}</b>
-              </div>
-            )
-          })}
-        </div>
-      ))}
-      {deal && bargain !== null && (
-        <p>
-          Your best bargain · {deck[deal.id].name} for {coins(g.paid[0][bargain])}
-        </p>
-      )}
+      <div className="versus-row">
+        {sides.map((s) => {
+          const p = playersInFight[s]
+          const card = p.team[p.active]
+          const price = g.paid[s][g.awards[s].findIndex((c) => c?.id === card.id)]
+          return (
+            <div key={s}>
+              <img src={deck[card.id].src} alt="" />
+              <span>
+                {deck[card.id].name}
+                <small>{price === undefined ? 'Stand-in' : price ? 'Paid ' + price : 'Training'}</small>
+              </span>
+              <b className={result.winner === s ? 'gold' : ''}>{p.damage}</b>
+            </div>
+          )
+        })}
+      </div>
       <details>
         <summary>Score breakdown</summary>
-        <p>
-          Power 30%, Defence 20%, Speed 20%, Battle IQ 15%, Durability 15%. Add 1 per 10 remaining coins, up
-          to 3. Active abilities add 3 against a fighter. An empty slot scores zero.
-        </p>
-        {result.clashes.map((pair, i) => (
-          <div className="details-row" key={i}>
-            {pair.map((sc, s) => {
-              const card = g.awards[s][i]
-              return (
+        <p>Total damage across all fighters decides the match. Landed hits break a tie.</p>
+        {Array.from({ length: Math.max(...playersInFight.map((p) => p.team.length)) }, (_, i) => (
+          <div key={i} className="details-row">
+            {sides.map((s) => {
+              const card = playersInFight[s].team[i]
+              return card ? (
                 <div key={s}>
-                  <strong>
-                    {s ? opponent(g) : 'You'} · {card ? deck[card.id].name : 'No fighter'}
-                  </strong>
-                  {card ? (
-                    <>
-                      <Stats card={card} />
-                      <small>
-                        Paid {g.paid[s][i]} · Saved {g.wallets[s]}
-                      </small>
-                      <p>
-                        {sc.base} base + {sc.reserve} reserve + {sc.ability} ability = {sc.total}
-                      </p>
-                      {sc.decisive && <small>{card.ability} changed this clash.</small>}
-                    </>
-                  ) : (
-                    <p>0 points</p>
-                  )}
+                  <strong>{deck[card.id].name}</strong>
+                  <Stats card={card} />
                 </div>
+              ) : (
+                <div key={s} />
               )
             })}
           </div>

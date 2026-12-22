@@ -19,7 +19,7 @@ test('Quick Play pairs two devices for a Duel and preserves their bids through r
   page,
   browser,
 }) => {
-  test.setTimeout(75000)
+  test.setTimeout(148000)
   const rival = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
     await Promise.all([page.goto('/'), rival.goto('/')])
@@ -56,15 +56,31 @@ test('Quick Play pairs two devices for a Duel and preserves their bids through r
     await expect(prices(rival, 0)).toHaveText(['21', '—'])
     await expect(prices(rival, 1)).toHaveText(['—', '8'])
 
-    await expect(page.locator('.finish')).toBeVisible({ timeout: 45000 })
-    await expect(rival.locator('.finish')).toBeVisible()
+    await Promise.all(
+      [page, rival].map(async (client) => {
+        await expect(button(client, 'Kick')).toBeEnabled({ timeout: 40000 })
+        await expect(client.locator('.fight-score b')).toHaveText(['0', '0'])
+      }),
+    )
+    await expect(page.locator('.fight-player > div:first-of-type small')).toHaveText(names)
+    await expect(rival.locator('.fight-player > div:first-of-type small')).toHaveText([...names].reverse())
+    // Matching strikes stay in range even when the browsers send at different times.
+    await Promise.all([page.keyboard.press('j'), rival.keyboard.press('j')])
+    await expect(page.locator('.fight-buffs span')).toHaveText([/1 hit/, /1 hit/], { timeout: 12000 })
+    await expect(button(page, 'Kick')).toBeEnabled()
+    await page.keyboard.press('k')
+    await expect(page.locator('.fight-buffs span')).toHaveText([/2 hits/, /1 hit/], { timeout: 12000 })
+    const damage = await page.locator('.fight-score b').allTextContents()
+    expect(Number(damage[0])).toBeGreaterThan(Number(damage[1]))
+    await expect(rival.locator('.fight-score b')).toHaveText([...damage].reverse(), { timeout: 12000 })
+    await expect(page.locator('.finish')).toBeVisible({ timeout: 72000 })
+    await expect(rival.locator('.finish')).toBeVisible({ timeout: 12000 })
     await expect(page.locator('.versus-row small')).toContainText(['Paid 8', 'Paid 21'])
     await expect(rival.locator('.versus-row small')).toContainText(['Paid 21', 'Paid 8'])
     const scores = await page.locator('.versus-row b').allTextContents()
-    expect(scores).toHaveLength(2)
+    expect(scores).toEqual(damage)
     await expect(rival.locator('.versus-row b')).toHaveText([...scores].reverse())
-    // A tied clash is decided by the 92–79 coin balance for this fixture.
-    const sign = Math.sign(Number(scores[0]) - Number(scores[1])) || 1
+    const sign = Math.sign(Number(scores[0]) - Number(scores[1]))
     const delta = (s: number) => (s === 0 ? '0' : s > 0 ? '+16' : '-16')
     await expect(page.locator('.rating-change')).toHaveText([delta(sign), delta(-sign)])
     await expect(rival.locator('.rating-change')).toHaveText([delta(-sign), delta(sign)])
@@ -90,10 +106,7 @@ test('Quick Play pairs two devices for a Duel and preserves their bids through r
 })
 
 if (!process.env.ZZ_LIVE_URL) {
-  test('Quick Play separates modes, cancels searches and pairs a fresh queue', async ({
-    page,
-    browser,
-  }) => {
+  test('Quick Play separates modes, cancels searches and pairs a fresh queue', async ({ page, browser }) => {
     test.setTimeout(35000)
     const rival = await browser.newPage()
     try {

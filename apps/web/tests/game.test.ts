@@ -132,21 +132,26 @@ test('Clock · cue, extension, exact cutoff, hard cap and stale command protecti
   assert.equal(next.started - g.started, 26500)
 })
 
-test('Two human seats must agree before early review and reveal transitions', () => {
+test('Both humans can shorten review, then fight simultaneously after the countdown', () => {
   const review = due(due(bid(bid(room('duel'), 0, 0, 9), 1, 1, 17)))
   assert.equal(review.phase, 'review')
   assert.equal(review.deadline - review.started, 3000)
   const ready = act(review, { type: 'ready' }, review.started, 1)
   assert.equal(ready.phase, 'review')
   assert.equal(act(ready, { type: 'ready' }, review.started, 1), ready)
-  const reveal = act(ready, { type: 'ready' }, review.started + 20, 0)
-  assert.equal(reveal.phase, 'reveal')
-  assert.equal(reveal.deadline - reveal.started, 7000)
-  const skip = act(reveal, { type: 'skip' }, reveal.started, 0)
-  assert.equal(skip.phase, 'reveal')
-  assert.equal(act(skip, { type: 'skip' }, skip.started, 1).phase, 'finished')
-  assert.equal(due(skip).result, reveal.result)
-  assert.deepEqual(due(due(review)).result, reveal.result)
+  const fight = act(ready, { type: 'ready' }, review.started + 20, 0)
+  assert.equal(fight.phase, 'fight')
+  assert.equal(fight.deadline - fight.started, 63000)
+  const start = fight.fight!.start
+  const punch = { type: 'fight', input: 'punch' } as const
+  assert.equal(act(fight, punch, start - 1), fight)
+  const trade = act(act(fight, punch, start, 0), punch, start, 1)
+  assert.equal(advance(trade, fight.deadline - 1).phase, 'fight')
+  const finished = act(trade, punch, fight.deadline, 0)
+  assert.equal(finished.phase, 'finished')
+  assert.deepEqual(finished.result!.wins, [1, 1])
+  assert.ok(finished.result!.totals.every((d) => d > 0))
+  assert.equal(due(due(review)).result!.decidedBy, 'draw')
 })
 
 test('An empty round scores 0–0, never grants a bargain, and later rounds can still count', () => {
@@ -156,7 +161,13 @@ test('An empty round scores 0–0, never grants a bargain, and later rounds can 
   assert.deepEqual(empty.totals, [0, 0])
   assert.equal(empty.mvp, null)
   const second = bid(bid(due(first), 0, 1, 17), 1, 0, 11)
-  const result = advance(second, 100000).result!
+  const match = advance(second, 130000)
+  assert.equal(match.phase, 'finished')
+  assert.deepEqual(
+    match.fight!.players.map((p) => p.team),
+    [[second.pairs[1][1]], [second.pairs[1][0]]],
+  )
+  const result = battle(match)
   assert.deepEqual(result.bargain, [1, 1])
   assert.equal(result.clashes.length, 3)
   assert.deepEqual(

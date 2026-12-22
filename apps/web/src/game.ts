@@ -1,15 +1,24 @@
 import { activates, fighters, type Ability } from './fighters.ts'
+import {
+  advanceFight,
+  createFight,
+  fightInput,
+  fightWinner,
+  type Fight,
+  type FightInput,
+} from './combat.ts'
 
 /** Pure match state for the practice clock and live room server. Never send
  * the seed, future pairs or unrevealed rival stats in a public projection. */
 export type Mode = 'squad' | 'duel'
 export type Seat = 0 | 1
 type Pair<T> = [T, T]
-export type Phase = 'cue' | 'open' | 'flip' | 'review' | 'reveal' | 'finished' | 'walkover'
+export type Phase = 'cue' | 'open' | 'flip' | 'review' | 'fight' | 'finished' | 'walkover'
 export type Bid = { side: Seat; amount: number }
-export type Action = ({ type: 'bid' } & Bid) | { type: 'ready' | 'skip' }
+export type Action = ({ type: 'bid' } & Bid) | { type: 'ready' } | { type: 'fight'; input: FightInput }
 export type Card = {
   id: number
+  custom?: boolean
   stats: number[]
   ability: Ability
   rating: number
@@ -23,7 +32,7 @@ export type Score = {
 }
 export type Result = {
   winner: Seat | null
-  decidedBy: 'wins' | 'points' | 'coins' | 'draw'
+  decidedBy: 'wins' | 'points' | 'coins' | 'draw' | 'damage' | 'hits'
   wins: Pair<number>
   totals: Pair<number>
   clashes: Pair<Score>[]
@@ -43,7 +52,7 @@ export type Game = {
   bids: Pair<Bid | null>
   played: Pair<boolean>
   ready: Pair<boolean>
-  skipped: Pair<boolean>
+  fight?: Fight
   started: number
   deadline: number
   hardEnd: number
@@ -99,7 +108,13 @@ function deal(seed: number, size: number, count: number, customCount: number): P
       const shift = draw(5) - 2
       const stats = (fighter?.stats ?? profiles[id % profiles.length]).map((value) => value + shift)
       const rating = Math.round(stats.reduce((a, b) => a + b) / 5)
-      return { id, stats, rating, ability: fighter?.move ?? abilities[draw(abilities.length)] }
+      return {
+        id,
+        ...(!fighter && { custom: true }),
+        stats,
+        rating,
+        ability: fighter?.move ?? abilities[draw(abilities.length)],
+      }
     }),
   )
 }
@@ -126,7 +141,6 @@ export function createGame(
     bids: [null, null],
     played: [false, false],
     ready: [false, !humanMatch],
-    skipped: [false, !humanMatch],
     started: now,
     deadline: now + 2000,
     hardEnd: now + 2000,
@@ -221,9 +235,64 @@ function open(g: Game, round: number, now: number): Game {
   }
 }
 
-function reveal(g: Game, now: number): Game {
+// A contested auction can leave one bidder without a team. The unclaimed
+// fighter from their last contested pair becomes a weaker stand-in. Never
+// grant an award, take coins, or turn a no-bid walkover into a fight.
+export function lineup(g: Game, seat: Seat): Card[] {
+  const team = g.awards[seat].filter((c): c is Card => !!c)
+  if (team.length || !g.played.every(Boolean)) return team
+  for (let i = g.pairs.length - 1; i >= 0; i--) {
+    const won = g.awards[other(seat)][i]
+    const spare = won && g.pairs[i].find((c) => c.id !== won.id)
+    if (spare) return [{ ...spare, rating: spare.rating - 10, stats: spare.stats.map((n) => n - 10) }]
+  }
+  return []
+}
+
+function beginFight(g: Game, now: number): Game {
   if (!g.played.every(Boolean)) return enter(g, 'walkover', now)
-  return { ...enter(g, 'reveal', now, 7000), result: battle(g) }
+  const fight = createFight(lineup(g, 0), lineup(g, 1), now + 3000)
+  return { ...enter(g, 'fight', now, fight.end - now), fight }
+}
+
+// Local training enters the same simulator directly, without an auction.
+export function sparring(you: number, rival: number, now: number): Game {
+  const g = createGame('duel', now, 0)
+  const cards = both((s) => {
+    const id = s ? rival : you
+    const fighter = fighters[id]
+    const stats = [...fighter.stats]
+    return {
+      id,
+      stats,
+      rating: Math.round(stats.reduce((sum, n) => sum + n, 0) / 5),
+      ability: fighter.move,
+    }
+  })
+  return beginFight(
+    { ...g, pairs: [cards], played: [true, true], awards: [[cards[0]], [cards[1]]], paid: [[0], [0]] },
+    now,
+  )
+}
+
+function finishFight(g: Game, now: number): Game {
+  const fight = advanceFight(g.fight!, now, !g.humanMatch)
+  const totals = both((s) => fight.players[s].damage)
+  const hits = both((s) => fight.players[s].hits)
+  const winner = fightWinner(fight)
+  return {
+    ...enter(g, 'finished', now),
+    fight,
+    result: {
+      winner,
+      totals,
+      wins: hits,
+      decidedBy: winner === null ? 'draw' : totals[0] !== totals[1] ? 'damage' : 'hits',
+      clashes: [],
+      mvp: null,
+      bargain: [null, null],
+    },
+  }
 }
 
 // Practice strategy uses only the public bid, a seeded preference and the bot's budget.
@@ -268,9 +337,9 @@ function expire(g: Game): Game {
     case 'flip':
       return g.round + 1 < g.pairs.length ? open(g, g.round + 1, now) : enter(g, 'review', now, 3000)
     case 'review':
-      return reveal(g, now)
-    case 'reveal':
-      return enter(g, 'finished', now)
+      return beginFight(g, now)
+    case 'fight':
+      return finishFight(g, now)
     default:
       return g
   }
@@ -286,6 +355,9 @@ export function advance(game: Game, now: number): Game {
       g = placeBid({ ...g, botAt: null }, botMove(g), at, 1)
     } else if (g.deadline <= now) {
       g = expire(g)
+    } else if (g.phase === 'fight' && g.fight) {
+      const fight = advanceFight(g.fight, now, !g.humanMatch)
+      return fight === g.fight ? g : { ...g, fight }
     } else {
       break
     }
@@ -302,12 +374,11 @@ export function act(game: Game, action: Action, now: number, seat: Seat = 0): Ga
   if (g.phase === 'review' && action.type === 'ready' && !g.ready[seat]) {
     const ready = both((s) => s === seat || g.ready[s])
     const next = { ...g, ready }
-    return ready.every(Boolean) ? reveal(next, now) : next
+    return ready.every(Boolean) ? beginFight(next, now) : next
   }
-  if (g.phase === 'reveal' && action.type === 'skip' && !g.skipped[seat]) {
-    const skipped = both((s) => s === seat || g.skipped[s])
-    const next = { ...g, skipped }
-    return skipped.every(Boolean) ? enter(next, 'finished', now) : next
+  if (g.phase === 'fight' && action.type === 'fight' && g.fight && now >= g.fight.start) {
+    const fight = fightInput(g.fight, seat, action.input, now)
+    return fight === g.fight ? g : { ...g, fight }
   }
   return g
 }

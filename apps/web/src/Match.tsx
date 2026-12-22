@@ -1,15 +1,17 @@
 import { useState, useEffect, useContext, useRef } from 'react'
 import { Bot, Coins, LockKeyhole, X, UserRound } from 'lucide-react'
-import { createGame, advance, act, type Action, type Game, type Card, type Mode } from './game'
+import { createGame, sparring, advance, act, type Action, type Game, type Card, type Mode } from './game'
 import { Deck } from './Deck'
 import { Modal, storeKey, historyRows, title, sound } from './shared'
 import { RoomError, request, type Session } from './live'
 import './match.css'
 import Auction from './Auction'
-import { Flip, Review, Stats, Battle, Finish, PlayerPair, outcome } from './Showdown'
+import { Flip, Review, Stats, Finish, PlayerPair, outcome } from './Showdown'
+import FightArena from './arena/FightArena'
 import './rivalry.css'
 
 type Props = {
+  training?: [number, number]
   room?: Session
   mode: Mode
   audio: boolean
@@ -19,9 +21,10 @@ type Props = {
 }
 const clock = () => performance.now()
 
-export default function Match({ mode, exit, next, newRoom, audio, room }: Props) {
+export default function Match({ mode, exit, next, newRoom, audio, room, training }: Props) {
   const deck = useContext(Deck)
   function fresh() {
+    if (training) return sparring(...training, clock())
     return createGame(
       mode,
       clock(),
@@ -47,6 +50,17 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
   const quick = !!room?.initial.quick
   const players = latest.current?.players ?? room?.initial.players
   const rivalName = players?.[1].name
+  const fighting = phase === 'fight'
+  // A delayed initial fetch (in particular while compiling shaders) can
+  // skew a midpoint clock estimate. Open controls on the server's first
+  // post-countdown snapshot so an opening strike cannot arrive too early.
+  const fightNow =
+    room && g.fight && latest.current && latest.current.now < g.fight.start
+      ? Math.min(now, g.fight.start - 1)
+      : now
+  useEffect(() => {
+    void import('./arena/scene').catch(() => {})
+  }, [])
   useEffect(() => {
     if (audio && phase === 'open' && left > 0 && left <= 3) sound(780 - 120 * left)
   }, [phase, left, audio])
@@ -55,6 +69,12 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
     if (action) {
       if (sending.current) return
       sending.current = true
+      // Predict only our own motion while waiting for the authoritative
+      // reply. Other seats remain free to submit attacks on the same tick.
+      if (action.type === 'fight') {
+        const at = clock() + latest.current.offset
+        set((prev) => (prev.phase === 'fight' ? act(prev, action, at) : prev))
+      }
       pending(true)
       warn('')
     }
@@ -68,13 +88,18 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       const last = latest.current
       if (state.version < last.version || state.now < last.now || !state.game) return
       latest.current = state
-      if (state.version !== last.version) set(state.game)
+      if (
+        state.version !== last.version ||
+        action?.type === 'fight' ||
+        (state.game.phase === 'fight' && !sending.current)
+      )
+        set(state.game)
       tick(clock() + state.offset)
       if (action && state.message) warn(state.message)
       else if (!sending.current || action) warn('')
     } catch (e) {
       if (e instanceof RoomError) disconnect(e.message)
-      else warn(action ? 'Bid unconfirmed. Checking the arena…' : 'Reconnecting…')
+      else warn(action?.type === 'bid' ? 'Bid unconfirmed. Checking the arena…' : 'Reconnecting…')
     } finally {
       if (action) {
         sending.current = false
@@ -103,10 +128,10 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
     async function poll() {
       if (stopped) return
       if (!sending.current) await sync()
-      if (!stopped) timer = window.setTimeout(poll, document.hidden ? 1600 : 450)
+      if (!stopped) timer = window.setTimeout(poll, document.hidden ? 1600 : fighting ? 105 : 450)
     }
     if (room) void poll()
-    const id = setInterval(update, 100)
+    const id = setInterval(update, fighting ? 50 : 100)
     document.addEventListener('visibilitychange', update)
     return () => {
       stopped = true
@@ -114,10 +139,10 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       clearInterval(id)
       document.removeEventListener('visibilitychange', update)
     }
-  }, [terminal, lost, room])
+  }, [terminal, lost, room, fighting])
   useEffect(() => {
     show(null)
-    if (phase === 'reveal' || terminal) confirm(false)
+    if (fighting || terminal) confirm(false)
     if (audio) sound(phase === 'flip' ? 860 : phase === 'finished' ? 650 : 350)
     window.scrollTo(0, 0)
   }, [phase])
@@ -132,7 +157,7 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       matchId: room ? room.code + '-' + g.started : undefined,
       when: Date.now(),
       outcome: outcome(g),
-      score: g.result!.wins.join('–'),
+      score: g.result!.totals.join('–') + ' DMG',
     }
     try {
       localStorage.setItem(
@@ -157,7 +182,6 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
   }
   const stop = () => {
     if (terminal || lost) exit()
-    else if (phase === 'reveal') send({ type: 'skip' })
     else confirm(true)
   }
   const progress = (deadline - now) / Math.max(1, deadline - g.started)
@@ -179,109 +203,120 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       </main>
     )
   return (
-    <main className="arena">
-      <div className="arena-top">
-        <img src="/zz.svg" width="46" alt="ZZ" />
-        <span>
-          {room && <small className="rivalry-mode">{quick ? 'Ranked' : 'Friendly'}</small>}
-          {title(mode)}
-        </span>
-        <button
-          className="icon"
-          aria-label={phase === 'reveal' ? 'Skip request' : 'Leave match'}
-          onClick={stop}
-        >
-          <X />
-        </button>
-      </div>
-      {!terminal && (
-        <div className={players ? 'wallets rivalry-live' : 'wallets'}>
-          {players ? (
-            <PlayerPair players={players} quick={quick} wallets={g.wallets} />
-          ) : (
-            ([0, 1] as const).map((s) => (
-              <div key={s}>
-                <span>
-                  {s && !room ? <Bot /> : <UserRound />}
-                  {s ? opponent : 'You'}
-                </span>
-                <b>
-                  <Coins />
-                  {g.wallets[s]}
-                </b>
-              </div>
-            ))
-          )}
-          <div className={'timer ' + (left <= 3 ? 'hot' : '')} aria-label="Seconds remaining">
-            {left}
-          </div>
-        </div>
-      )}
-      {!terminal && (
-        <div className="track">
-          <div style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, progress)) + ')' }} />
-        </div>
-      )}
-      {warning && <p role="alert">{warning}</p>}
-      {phase === 'open' || phase === 'cue' ? (
-        <Auction key={round} g={g} now={now} send={send} pending={busy} audio={audio} />
-      ) : phase === 'flip' ? (
-        <Flip g={g} />
-      ) : phase === 'review' ? (
-        <Review g={g} send={send} show={show} />
-      ) : phase === 'reveal' ? (
-        <Battle g={g} send={send} now={now} />
-      ) : phase === 'finished' ? (
-        <Finish
-          quick={quick}
-          players={players}
-          changes={latest.current?.changes}
-          g={g}
-          again={again}
-          next={next}
-          exit={exit}
+    <main className={fighting ? 'fight-screen' : 'arena'}>
+      {fighting && g.fight ? (
+        <FightArena
+          fight={g.fight}
+          now={fightNow}
+          names={[players?.[0].name ?? 'You', rivalName ?? opponent]}
+          audio={audio}
+          send={send}
+          leave={stop}
+          warning={warning}
+          suspended={leave}
+          standIn={!g.awards[0].some(Boolean)}
         />
       ) : (
-        <section>
-          <h1>Walkover</h1>
-          <p>
-            {g.played[0] ? 'Your opponent never bid.' : 'You didn’t place a bid.'} This match won’t count.
-          </p>
-          <button className="primary" onClick={again}>
-            {room?.initial.quick ? 'Quick Play' : room ? 'New room' : 'Try again'}
-          </button>
-        </section>
-      )}
-      {phase === 'open' && awards[0].length > 0 && (
-        <div className="bench">
-          {([0, 1] as const).map((s) => (
-            <div key={s}>
-              <small>{s ? opponent : 'Your picks'}</small>
-              {awards[s].map((c, i) =>
-                !c ? (
-                  <small key={i}>Round {i + 1} · Missed</small>
-                ) : s ? (
-                  <span className="locked" key={i}>
-                    <LockKeyhole size={15} />
-                    {deck[c.id].name} · {g.paid[1][i]}
-                  </span>
-                ) : (
-                  <button key={i} aria-label={'Inspect ' + deck[c.id].name} onClick={() => show(c)}>
-                    <img src={deck[c.id].src} alt="" />
-                    {c.rating}
-                  </button>
-                ),
+        <>
+          <div className="arena-top">
+            <img src="/zz.svg" width="46" alt="ZZ" />
+            <span>
+              {room && <small className="rivalry-mode">{quick ? 'Ranked' : 'Friendly'}</small>}
+              {title(mode)}
+            </span>
+            <button className="icon" aria-label="Leave match" onClick={stop}>
+              <X />
+            </button>
+          </div>
+          {!terminal && (
+            <div className={players ? 'wallets rivalry-live' : 'wallets'}>
+              {players ? (
+                <PlayerPair players={players} quick={quick} wallets={g.wallets} />
+              ) : (
+                ([0, 1] as const).map((s) => (
+                  <div key={s}>
+                    <span>
+                      {s && !room ? <Bot /> : <UserRound />}
+                      {s ? opponent : 'You'}
+                    </span>
+                    <b>
+                      <Coins />
+                      {g.wallets[s]}
+                    </b>
+                  </div>
+                ))
               )}
+              <div className={'timer ' + (left <= 3 ? 'hot' : '')} aria-label="Seconds remaining">
+                {left}
+              </div>
             </div>
-          ))}
-        </div>
+          )}
+          {!terminal && (
+            <div className="track">
+              <div style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, progress)) + ')' }} />
+            </div>
+          )}
+          {warning && <p role="alert">{warning}</p>}
+          {phase === 'open' || phase === 'cue' ? (
+            <Auction key={round} g={g} now={now} send={send} pending={busy} audio={audio} />
+          ) : phase === 'flip' ? (
+            <Flip g={g} />
+          ) : phase === 'review' ? (
+            <Review g={g} send={send} show={show} />
+          ) : phase === 'finished' ? (
+            <Finish
+              quick={quick}
+              players={players}
+              changes={latest.current?.changes}
+              g={g}
+              again={again}
+              next={next}
+              exit={exit}
+            />
+          ) : (
+            <section>
+              <h1>Walkover</h1>
+              <p>
+                {g.played[0] ? 'Your opponent never bid.' : 'You didn’t place a bid.'} This match won’t
+                count.
+              </p>
+              <button className="primary" onClick={again}>
+                {room?.initial.quick ? 'Quick Play' : room ? 'New room' : 'Try again'}
+              </button>
+            </section>
+          )}
+          {phase === 'open' && awards[0].length > 0 && (
+            <div className="bench">
+              {([0, 1] as const).map((s) => (
+                <div key={s}>
+                  <small>{s ? opponent : 'Your picks'}</small>
+                  {awards[s].map((c, i) =>
+                    !c ? (
+                      <small key={i}>Round {i + 1} · Missed</small>
+                    ) : s ? (
+                      <span className="locked" key={i}>
+                        <LockKeyhole size={15} />
+                        {deck[c.id].name} · {g.paid[1][i]}
+                      </span>
+                    ) : (
+                      <button key={i} aria-label={'Inspect ' + deck[c.id].name} onClick={() => show(c)}>
+                        <img src={deck[c.id].src} alt="" />
+                        {c.rating}
+                      </button>
+                    ),
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
       {leave && (
         <Modal label="Leave match" close={() => confirm(false)}>
           <h2>Leave match?</h2>
           <p>
             {quick && g.played.every(Boolean)
-              ? 'Both players have bid. Your bids will lock and the match will continue. You can’t bid again, and the result will count toward your rating.'
+              ? 'The match continues without your inputs. The result will count toward your rating.'
               : 'The clock keeps running. Leaving ends this match without a score.'}
           </p>
           <div className="row">
