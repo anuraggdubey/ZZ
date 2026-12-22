@@ -15,7 +15,7 @@ Scored Quick Play matches affect one shared Elo rating across both modes. Privat
 ## Bidding
 
 1. Tap either portrait and type a whole number of coins. The tap selects a fighter. **Place bid** submits the amount. The minimum opening offer is one coin. Squad War reserves one coin for every later round.
-2. Both players see both bids. A crown marks the leader on each fighter. To raise, enter a new total above the current leader. The server accepts the first valid bid at a price.
+2. Both players see both bids. A crown marks the leader on each fighter. To raise, type an amount above the lead or tap a suggested total. For example, a lead of 8 offers 10, 12, 15 and 20 when affordable. You can still type 9. Tapping a suggestion selects that fighter and fills the amount. Only **Place bid** submits it. The server accepts the first valid bid at a price.
 3. You can have one active bid. Bidding on the other fighter releases the previous bid. If your rival was behind on that fighter, they take the lead again.
 4. Bidding opens after three seconds in Quick Play and two seconds in private matches or practice. Each auction lasts 16 seconds. A late bid leaves up to four seconds to respond, with a hard stop at 24 seconds from opening. In live play the server clock decides.
 5. When the clock expires, the leader on each fighter pays their own bid. An outbid player pays nothing and scores zero for that clash. An unclaimed fighter leaves the auction. If a player never bids in the entire match, it ends in a walkover without a recorded result.

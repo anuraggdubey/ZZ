@@ -1,6 +1,6 @@
 # ZZ
 
-ZZ is a mobile-first fighter auction. Tap either portrait, enter your bid and watch your rival’s offer on the same card. Win fighters over three rounds in **Squad War**, or play one quick round in **Duel**.
+ZZ is a mobile-first fighter auction. Tap either portrait, enter your bid and watch your rival’s offer on the same card. When a rival leads, you can tap a suggested total or enter your own, then confirm with **Place bid**. Win fighters over three rounds in **Squad War**, or play one quick round in **Duel**.
 
 ## Play
 

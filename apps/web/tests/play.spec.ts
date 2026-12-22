@@ -134,3 +134,27 @@ test('Each portrait opens a sourced profile and compares two base editions', asy
   await button(page, 'Profile').click()
   await expect(page.locator('.skill')).toContainText('Bajrang Gun')
 })
+
+test('Computer opens first · suggestion picks that fighter, manual editing still works', async ({
+  page,
+}) => {
+  await practice(page)
+  await step(page, 3100)
+  const leader = page.locator('.auction-fighters button').filter({ has: page.locator('.ahead') })
+  const price = Number(await leader.locator('.ahead b').innerText())
+  const totals = page.locator('.bid-suggestions button')
+  await expect(totals).toHaveText([2, 4, 7, 12].map((n) => String(price + n)))
+  await expect(totals.last()).toBeInViewport({ ratio: 1 })
+  await totals.first().click()
+  await expect(leader).toHaveAttribute('aria-pressed', 'true')
+  const field = page.getByLabel('Bid amount')
+  await expect(field).toHaveValue(String(price + 2))
+  await field.fill(String(price + 1))
+  await button(page, 'Place bid').click()
+  await expect(totals).toHaveCount(0)
+  await expect(page.locator('.auction-notice')).toContainText('You lead')
+  await field.fill('49')
+  await step(page, 2200)
+  await expect(field).toHaveValue('49')
+  await expect(totals).toHaveCount(4)
+})

@@ -5,6 +5,7 @@ import { Deck, Face } from './Deck'
 import { leading, maxBid, type Action, type Game, type Seat } from './game'
 import { abilityText, fighters } from './fighters'
 import { sound } from './shared'
+import { suggestedTotals } from './bidSuggestions'
 import './auction.css'
 
 type AuctionProps = {
@@ -34,6 +35,17 @@ export default function Auction({ g, now, send, pending, audio }: AuctionProps) 
   const minimum = highest === null ? 1 : g.bids[highest]!.amount + 1
   const maximum = maxBid(g)
   const overBudget = minimum > maximum
+  // Offer counters even before the first tap. Never switch an existing
+  // selection or change a draft amount just because a new bid arrived.
+  const counter =
+    theirs &&
+    (selected === null || selected === theirs.side) &&
+    leading(g, theirs.side) === 1 &&
+    g.phase === 'open' &&
+    now < g.deadline
+      ? theirs
+      : null
+  const suggestions = counter ? suggestedTotals(counter.amount, maximum) : []
   const reserve = g.wallets[0] - maximum
   const value = Number(amount)
   const error = !amount
@@ -73,7 +85,8 @@ export default function Auction({ g, now, send, pending, audio }: AuctionProps) 
     ) {
       navigator.vibrate(12)
     }
-    field.current?.focus()
+    if (theirs?.side === side && leading(g, side) === 1 && theirs.amount < maximum) field.current?.blur()
+    else field.current?.focus()
   }
 
   function submit(e: FormEvent) {
@@ -82,6 +95,8 @@ export default function Auction({ g, now, send, pending, audio }: AuctionProps) 
   }
 
   function notice() {
+    if (selected === null && counter && suggestions.length)
+      return 'Beat ' + counter.amount + ' on ' + name(counter.side)
     if (selected === null) return 'Tap a fighter to bid'
     if (switching) return 'Switch to ' + name(selected) + '?'
     if (outbid) return 'Outbid on ' + name(selected)
@@ -91,6 +106,7 @@ export default function Auction({ g, now, send, pending, audio }: AuctionProps) 
   function hint() {
     if (pending) return 'Sending your bid…'
     if (waiting) return 'Bidding opens in ' + Math.max(1, Math.ceil((g.deadline - now) / 1000)) + 's'
+    if (selected === null && suggestions.length) return 'Pick a total or tap a fighter to enter your own.'
     if (selected === null) return 'The highest bid wins each fighter.'
     if (overBudget) {
       return highest === 0 ? 'You already lead. Watch the clock.' : 'Over budget. Try the other fighter.'
@@ -204,6 +220,30 @@ export default function Auction({ g, now, send, pending, audio }: AuctionProps) 
             {pending ? 'Sending…' : 'Place bid'}
           </button>
         </div>
+        {counter && suggestions.length > 0 && (
+          <div
+            className="bid-suggestions"
+            role="group"
+            aria-label={'Suggested bids for ' + name(counter.side)}
+          >
+            {suggestions.map((total) => (
+              <button
+                key={total}
+                type="button"
+                disabled={pending}
+                aria-pressed={selected === counter.side && value === total}
+                onClick={() => {
+                  select(counter.side)
+                  change(String(total))
+                  field.current?.blur()
+                }}
+              >
+                <Coins aria-hidden="true" />
+                {total}
+              </button>
+            ))}
+          </div>
+        )}
         <small id="bid-hint" role="status" className={error ? 'invalid' : ''}>
           {hint()}
         </small>
