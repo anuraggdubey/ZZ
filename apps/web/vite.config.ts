@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
-import { roomRequest, type Store, type Row } from './server/rooms.ts'
+import { memoryProfiles } from './server/memoryProfiles.ts'
+import { arenaRequest, type Store, type Row } from './server/rooms.ts'
 import { memoryQueue } from './server/memoryQueue.ts'
 
 // The dev server exercises the same two-seat protocol without a database.
@@ -11,7 +12,9 @@ export default defineConfig({
       apply: 'serve',
       configureServer(server) {
         const rooms = new Map<string, Row>()
+        const profiles = memoryProfiles()
         const memory: Store = {
+          ...profiles,
           queue: memoryQueue(rooms),
           async create(code, state) {
             const now = Date.now()
@@ -28,6 +31,7 @@ export default defineConfig({
           },
           async save(code, row, state, extend, before) {
             if (rooms.get(code)?.version !== row.version || Date.now() >= before) return false
+            profiles.settle(state)
             rooms.set(code, {
               ...row,
               state,
@@ -50,7 +54,7 @@ export default defineConfig({
               raw += chunk
               if (raw.length > 1024) throw Error()
             }
-            res.end(JSON.stringify(await roomRequest(JSON.parse(raw), memory)))
+            res.end(JSON.stringify(await arenaRequest(JSON.parse(raw), memory)))
           } catch {
             res.statusCode = 400
             res.end('{}')

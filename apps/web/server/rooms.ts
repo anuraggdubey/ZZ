@@ -1,3 +1,4 @@
+import type { Profile, Standings } from '../src/profiles.ts'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import {
   act,
@@ -13,6 +14,11 @@ import {
 export type Room = {
   mode: Mode
   host: string
+  hostKey?: string
+  guestKey?: string
+  players?: [Profile, Profile]
+  changes?: [number, number]
+  left?: [boolean, boolean]
   guest?: string
   game?: Game
   quick?: boolean
@@ -29,6 +35,8 @@ export type Queue = (
 ) => Promise<string>
 export interface Store {
   queue: Queue
+  standings(key: string, edit?: { name: string; avatar: number }): Promise<Standings | { error: string }>
+  pair(a: string, b: string, quickCode?: string): Promise<[Profile, Profile]>
   create(code: string, state: Room): Promise<Row | null>
   read(code: string): Promise<Row | null>
   save(code: string, row: Row, state: Room, extend: boolean, before: number): Promise<boolean>
@@ -71,6 +79,25 @@ export function view(g: Game, seat: Seat) {
   }
 }
 
+function playerKey(player: unknown) {
+  return typeof player === 'string' && /^[a-f0-9]{64}$/.test(player)
+    ? createHash('sha256').update(player).digest('hex')
+    : undefined
+}
+
+export async function arenaRequest(data: Record<string, unknown>, store: Store) {
+  if (data.op !== 'standings' && data.op !== 'profile') return roomRequest(data, store)
+  const key = playerKey(data.player)
+  if (!key) return { error: 'Invalid player.' }
+  if (data.op === 'standings') return store.standings(key)
+  const { name, avatar } = data
+  if (typeof name !== 'string' || !/^[a-zA-Z0-9_]{3,14}$/.test(name))
+    return { error: 'Use 3–14 letters, numbers or underscores.' }
+  if (typeof avatar !== 'number' || !Number.isInteger(avatar) || avatar < 0 || avatar >= 16)
+    return { error: 'Pick an avatar from the deck.' }
+  return store.standings(key, { name, avatar })
+}
+
 export async function roomRequest(data: Record<string, unknown>, store: Store) {
   const { op, token, mode } = data
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return { error: 'Invalid seat.' }
@@ -78,7 +105,12 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
   if (op === 'create' && (mode === 'duel' || mode === 'squad')) {
     for (let i = 0; i < 4; i++) {
       const code = newCode()
-      const row = await store.create(code, { mode, host: digest, turns: [0, 0] })
+      const row = await store.create(code, {
+        mode,
+        host: digest,
+        hostKey: playerKey(data.player) ?? digest,
+        turns: [0, 0],
+      })
       if (row) return { code, mode, now: row.now, expires: row.expires, version: 1, turn: 0, game: null }
     }
     return { error: 'Please try again.' }
@@ -112,6 +144,7 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
       before = row.expires
     if (op === 'join' && !host && !state.guest) {
       next.guest = digest
+      next.guestKey = playerKey(data.player) ?? digest
       next.game = createGame(state.mode, now, randomInt(2 ** 32), 16, 0, true)
       changed = extend = true
     } else if (!host && state.guest !== digest) {
@@ -124,10 +157,17 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
       next.game.deadline = next.game.hardEnd = now + 3000
       changed = true
     }
+    if (next.game && next.guest && !next.players && !state.game) {
+      next.players = await store.pair(
+        next.hostKey ?? next.host,
+        next.guestKey ?? next.guest,
+        next.quick ? code : undefined,
+      )
+    }
     if (next.game) {
       let g = advance(next.game, now)
       if (g !== next.game) changed = true
-      if (op === 'move') {
+      if (op === 'move' && !next.left?.[seat]) {
         const a = data.action as Action
         if (data.turn !== state.turns[seat] || data.round !== g.round || data.phase !== g.phase) {
           message = 'The auction changed. Check the current bids.'
@@ -145,7 +185,13 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
       next.game = g
     }
     if (op === 'leave' && !next.game?.result) {
-      next.closed = true
+      if (next.quick && next.game?.played.every(Boolean)) {
+        const left: [boolean, boolean] = [...(next.left ?? [false, false])]
+        left[seat] = true
+        next.left = left
+        // No legal actions remain once both players have left.
+        if (left.every(Boolean)) next.game = advance(next.game, Number.MAX_SAFE_INTEGER)
+      } else next.closed = true
       changed = true
     }
     if (changed && !(await store.save(code, row, next, extend, before))) continue
@@ -153,6 +199,8 @@ export async function roomRequest(data: Record<string, unknown>, store: Store) {
       code,
       mode: next.mode,
       quick: next.quick,
+      players: next.players && [next.players[seat], next.players[1 - seat]],
+      changes: next.changes && [next.changes[seat], next.changes[1 - seat]],
       now,
       expires: row.expires,
       version: row.version + Number(changed),

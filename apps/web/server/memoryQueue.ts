@@ -57,7 +57,15 @@ export function memoryQueue(rooms: Map<string, Row>, clock = Date.now): Queue {
       const peer = queue.get(guest)!
       const expires = now + 900_000
       rooms.set(code, {
-        state: { host: ticket, guest, mode, quick: true, turns: [0, 0] },
+        state: {
+          host: ticket,
+          guest,
+          hostKey: entry.player,
+          guestKey: peer.player,
+          mode,
+          quick: true,
+          turns: [0, 0],
+        },
         version: 1,
         now,
         expires,

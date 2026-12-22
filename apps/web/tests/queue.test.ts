@@ -1,13 +1,16 @@
+import { memoryProfiles } from '../server/memoryProfiles.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { memoryQueue } from '../server/memoryQueue.ts'
-import { roomRequest, type Row, type Store } from '../server/rooms.ts'
+import { arenaRequest, roomRequest, type Row, type Store } from '../server/rooms.ts'
 
 function setup() {
   let now = 10000
   const rooms = new Map<string, Row>()
   const queue = memoryQueue(rooms, () => now)
+  const profiles = memoryProfiles()
   const store: Store = {
+    ...profiles,
     queue,
     async create() {
       throw Error('Only public searches expected')
@@ -18,6 +21,7 @@ function setup() {
     },
     async save(code, original, state, extend, before) {
       if (rooms.get(code)?.version !== original.version || now >= before) return false
+      profiles.settle(state)
       rooms.set(code, { ...original, state, version: original.version + 1 })
       return true
     },
@@ -105,4 +109,67 @@ test('Invalid modes, credentials or player IDs cannot enter the queue', async ()
   assert.ok((await call('a', 'x')).error)
   assert.ok((await call('a', 'a', 'find', 'unknown')).error)
   assert.equal(rooms.size, 0)
+})
+
+test('Public profiles bind to search credentials and results commit exactly once across seats', async () => {
+  const { store, step, call } = setup()
+  const player = 'c'.repeat(64)
+  const edit = (name: string, avatar: number) =>
+    arenaRequest({ op: 'profile', player, name, avatar, rating: 2000, wins: 99 }, store)
+  assert.ok((await edit('<invalid>', 1)).error)
+  assert.ok((await edit('Bravo', 16)).error)
+  const saved = await edit('Bravo', 4)
+  assert.equal(saved.me.rating, 1000)
+  assert.equal(saved.me.wins, 0)
+  assert.ok(!JSON.stringify(saved).includes(player))
+  await call('a', 'c')
+  await call('b', 'd')
+  const { code } = await call('a', 'c')
+  const move = (id: string, op: string, amount = 1) =>
+    roomRequest(
+      {
+        op,
+        code,
+        token: id.repeat(64),
+        phase: 'open',
+        round: 0,
+        turn: 0,
+        action: { type: 'bid', side: 0, amount },
+        player: 'f'.repeat(64),
+      },
+      store,
+    )
+  assert.equal((await move('b', 'sync')).players[1].name, 'Bravo')
+  step(3100)
+  await move('a', 'move', 25)
+  await move('b', 'move', 39)
+  await move('b', 'leave')
+  const blocked = await roomRequest(
+    {
+      op: 'move',
+      code,
+      token: 'b'.repeat(64),
+      turn: 1,
+      phase: 'open',
+      round: 0,
+      action: { type: 'bid', side: 0, amount: 42 },
+    },
+    store,
+  )
+  assert.equal(blocked.game.bids[0].amount, 39)
+  step(40000)
+  const [a, b] = await Promise.all([move('a', 'sync'), move('b', 'sync')])
+  assert.deepEqual(a.changes, [-16, 16])
+  assert.deepEqual(b.changes, [16, -16])
+  assert.equal(a.players[0].name, 'Bravo')
+  assert.equal(b.players[0].rank, 1)
+  await move('a', 'sync')
+  const result = await arenaRequest({ op: 'standings', player }, store)
+  assert.equal(result.me.losses, 1)
+  assert.equal(result.me.rating, 984)
+  assert.equal(result.me.rank, 2)
+  assert.deepEqual(
+    result.leaders.map((p) => p.rating),
+    [1016, 984],
+  )
 })

@@ -1,3 +1,4 @@
+import { memoryProfiles } from '../server/memoryProfiles.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { roomRequest, type Row, type Store } from '../server/rooms.ts'
@@ -6,6 +7,7 @@ test('two authenticated seats, atomic bids, projected hands, retry and mirrored 
   let now = 10000
   let row: Row | null = null
   const store: Store = {
+    ...memoryProfiles(),
     async queue() {
       throw Error('Private rooms must bypass matchmaking')
     },
