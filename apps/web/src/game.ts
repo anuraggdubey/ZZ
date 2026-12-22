@@ -87,7 +87,9 @@ function deal(seed: number, size: number, count: number): Pair<Card>[] {
   return Array.from({ length: count }, () => both(() => {
     const [id] = ids.splice(draw(ids.length), 1)
     const shift = draw(7) - 3
-    const stats = profiles[draw(profiles.length)].map(value => value + shift)
+    // Keep each emblem's strengths learnable across rematches. The current
+    // edition and ability stay unpredictable until settlement.
+    const stats = profiles[id % profiles.length].map(value => value + shift)
     const rating = Math.round(stats.reduce((a, b) => a + b) / 5)
     return { id, stats, rating, ability: abilities[draw(abilities.length)] }
   }))

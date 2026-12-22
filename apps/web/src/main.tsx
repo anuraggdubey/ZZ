@@ -37,6 +37,7 @@ const pages = { Play: Gamepad2, Deck: Layers3, History }
 function App() {
   const [page, visit] = useState<Page>('Play')
   const [mode, choose] = useState<Mode>('squad')
+  const [squadStarts, count] = useState(0)
   const [game, play] = useState<Mode | null>(null)
   const [panel, show] = useState<Panel | null>(invite() ? 'join' : null)
   const [enabled, mute] = useState(false)
@@ -55,6 +56,7 @@ function App() {
   const start = (m: Mode) => {
     close()
     choose(m)
+    if (m === 'squad') count((n) => n + 1)
     play(m)
     window.scrollTo(0, 0)
   }
@@ -75,6 +77,7 @@ function App() {
       >
         {game ? (
           <Match
+            firstPlay={squadStarts === 1}
             mode={game}
             audio={enabled}
             exit={() => {
@@ -268,7 +271,7 @@ function App() {
 
 function Search({ mode, start, close }: { mode: Mode; start: (m: Mode) => void; close: () => void }) {
   const deck = useContext(Deck)
-  const [at] = useState(Date.now)
+  const [at, restart] = useState(Date.now)
   const [sec, set] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => set(Math.floor((Date.now() - at) / 1000)), 200)
@@ -291,7 +294,17 @@ function Search({ mode, start, close }: { mode: Mode; start: (m: Mode) => void; 
         <button className="primary" disabled={sec < 5} onClick={() => start(mode)}>
           {sec < 5 ? 'Computer offer in ' + (5 - sec) + 's' : 'Play computer now'}
         </button>
-      ) : null}
+      ) : (
+        <button
+          className="primary"
+          onClick={() => {
+            restart(Date.now())
+            set(0)
+          }}
+        >
+          Retry
+        </button>
+      )}
       <button className="bare" onClick={close}>
         <X /> Cancel
       </button>

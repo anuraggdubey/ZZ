@@ -25,16 +25,16 @@ const conditions = { Burst: 'Speed beats rival by 5+', Guard: 'Defence ≥ 90', 
 const outcome = (g: Game) =>
   g.result?.winner === null ? 'Draw' : g.result?.winner === 0 ? 'Victory' : 'Defeat'
 const sides = [0, 1] as const
-type Props = { mode: Mode; audio: boolean; exit: () => void; next: () => void }
+type Props = { firstPlay: boolean; mode: Mode; audio: boolean; exit: () => void; next: () => void }
 type Command = (a: Action) => void
 const clock = () => performance.now()
 
-export default function Match({ mode, exit, next, audio }: Props) {
+export default function Match({ mode, exit, next, audio, firstPlay }: Props) {
   const deck = useContext(Deck)
   function fresh(first?: Seat) {
     return createGame(mode, clock(), crypto.getRandomValues(new Uint32Array(1))[0], deck.length, first)
   }
-  const [g, set] = useState(() => fresh(mode === 'squad' ? 1 : undefined))
+  const [g, set] = useState(() => fresh(firstPlay && mode === 'squad' ? 1 : undefined))
   const [now, tick] = useState(clock)
   const [leave, confirm] = useState(false)
   const [inspect, show] = useState<Card | null>(null)
@@ -129,7 +129,7 @@ export default function Match({ mode, exit, next, audio }: Props) {
           <div style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, progress)) + ')' }} />
         </div>
       )}
-      {hidden ? (
+      {hidden && !terminal ? (
         <p>Syncing the local clock…</p>
       ) : phase === 'open' || phase === 'cue' || phase === 'sealed' ? (
         <Auction key={g.seed + '-' + round} g={g} now={now} send={send} />
@@ -464,7 +464,7 @@ function Battle({ g, send, now }: { g: Game; send: Command; now: number }) {
             <Face id={g.awards[s][i].id} tag={s ? 'Computer' : 'You'} />
             <b>{sc.total}</b>
             <small>
-              {sc.base} base + {sc.reserve} saved
+              {sc.base} base + {sc.reserve} reserve
               <br />
               {g.awards[s][i].ability} +{sc.ability}
             </small>
@@ -495,8 +495,27 @@ function Finish({
     r = g.result!,
     b = r.bargain[0]
   const who = r.winner === 0 ? 'You' : 'Computer'
+  const winningSeat = r.winner ?? 0
+  const turningPoint = r.clashes.findIndex(
+    (pair) => pair[winningSeat].decisive && pair[winningSeat].total > pair[1 - winningSeat].total,
+  )
+  const highlight = turningPoint >= 0 ? turningPoint : r.mvp
+  let highlightText = ''
+  if (highlight !== null && r.winner !== null) {
+    const card = g.awards[winningSeat][highlight]
+    const pair = r.clashes[highlight]
+    const margin = pair[winningSeat].total - pair[1 - winningSeat].total
+    highlightText =
+      deck[card.id].name +
+      (turningPoint >= 0 ? ' used ' + card.ability + ' and won' : ' won') +
+      ' clash ' +
+      (highlight + 1) +
+      ' by ' +
+      margin +
+      (margin === 1 ? ' point.' : ' points.')
+  }
   const reason = {
-    wins: who + ' won more clashes.',
+    wins: highlightText,
     points: 'Tied clashes. ' + who + ' won on points, ' + r.totals.join('–') + '.',
     coins: 'Tied on points. ' + who + ' saved more coins, ' + g.wallets.join('–') + '.',
     draw: 'Clashes, points and coins were all equal.',
@@ -518,7 +537,11 @@ function Finish({
       <h1>
         {outcome(g)} <em>{r.wins.join('–')}</em>
       </h1>
-      <p>{reason}</p>
+      <p aria-live="polite">{reason}</p>
+      <div className="score-label">
+        <span>You · {g.wallets[0]} coins</span>
+        <span>Computer · {g.wallets[1]} coins</span>
+      </div>
       {g.mode === 'duel' && <p>{duelText(g)}</p>}
       {r.clashes.map(([a, b], i) => (
         <div key={i} className="versus-row">
