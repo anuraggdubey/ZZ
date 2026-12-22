@@ -1,0 +1,508 @@
+.arena {
+  width: min(510px, 92vw);
+  padding: clamp(8px, 3.5vh, 42px) 0 max(24px, env(safe-area-inset-bottom));
+  margin: auto;
+  text-align: center;
+}
+.arena-top,
+.wallets,
+.round,
+.wallets span,
+.wallets b,
+.bench,
+.bench > div,
+.free,
+.leading,
+.amount,
+.stat,
+.stats strong,
+.versus-row > div {
+  display: flex;
+  align-items: center;
+}
+.arena-top,
+.wallets,
+.round,
+.stat,
+.bench {
+  justify-content: space-between;
+}
+.arena-top {
+  font: 22px var(--display);
+  text-transform: uppercase;
+}
+.arena-top .icon {
+  background: #252730;
+}
+.wallets {
+  margin: 22px 0 14px;
+  position: relative;
+}
+.wallets > div:not(.timer) {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+.wallets > div:nth-child(2) {
+  justify-items: end;
+}
+.wallets span,
+.wallets b {
+  gap: 6px;
+}
+.wallets svg {
+  width: 18px;
+  height: 18px;
+}
+.wallets span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.wallets b {
+  font: 25px var(--display);
+  color: var(--yellow);
+}
+.timer {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%);
+  background: #1b1d25;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-content: center;
+  font: 30px var(--display);
+}
+.hot {
+  color: #ff7259;
+  border-color: #ff7259;
+}
+.track {
+  height: 4px;
+  background: #333640;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.track div {
+  height: 100%;
+  background: var(--yellow);
+  transform-origin: left;
+}
+.arena section {
+  margin-top: 26px;
+}
+.round {
+  font-weight: 750;
+}
+.arena .kicker {
+  justify-content: center;
+}
+.arena h1 {
+  font-size: clamp(36px, 10vw, 54px);
+  transform: skew(-6deg);
+  margin: 14px 0 18px;
+}
+.arena .bare {
+  margin: auto;
+}
+.pair,
+.private,
+.details-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px auto 0;
+}
+.pair {
+  max-width: min(100%, 58vh, 465px);
+}
+.pair .face strong,
+.private .face strong {
+  font-size: clamp(19px, 5.8vw, 32px);
+}
+.pair button.tile {
+  position: relative;
+}
+.pair .tile:disabled {
+  opacity: 1;
+}
+.pair .tile > svg {
+  position: absolute;
+  background: var(--yellow);
+  color: black;
+  padding: 3px;
+  width: 27px;
+  height: 27px;
+  bottom: -9px;
+  right: 10%;
+  border-radius: 50%;
+}
+.arena p {
+  margin: 14px 0;
+}
+.controls .row .secondary,
+.controls .row .primary {
+  padding: 10px;
+  font-size: clamp(16px, 4vw, 20px);
+}
+.free,
+.leading {
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  font-weight: 750;
+  margin: 7px auto;
+  color: var(--yellow);
+}
+.free:hover {
+  text-decoration: underline;
+}
+.leading {
+  border: 1px dashed #ffe65580;
+  border-radius: 10px;
+  min-height: 66px;
+}
+.amount {
+  gap: 14px;
+  font-size: 14px;
+}
+.amount input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--yellow);
+  margin: 0;
+  cursor: pointer;
+}
+.wide {
+  width: 100%;
+}
+.bench {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.bench > div {
+  flex: 1;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  justify-content: center;
+}
+.bench > div > small {
+  width: 100%;
+}
+.bench button,
+.locked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.bench button {
+  border-radius: 6px;
+  min-width: 44px;
+}
+.bench img {
+  width: 24px;
+  border-radius: 4px;
+}
+.locked {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.locked svg {
+  flex-shrink: 0;
+}
+.private {
+  align-items: center;
+}
+.private .face {
+  animation: turn 0.48s ease-out;
+}
+@keyframes turn {
+  from {
+    transform: perspective(500px) rotateY(90deg) scale(0.8);
+  }
+  to {
+    transform: perspective(500px) rotateY(0) scale(1);
+  }
+}
+.stats {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.stat {
+  font-size: 13px;
+  gap: 6px;
+}
+.stat span {
+  flex: 1;
+  border-radius: 5px;
+  overflow: hidden;
+  height: 4px;
+  background: #ffffff30;
+}
+.stat i {
+  height: 100%;
+  display: block;
+  background: var(--yellow);
+}
+.stats strong {
+  gap: 5px;
+  font-size: 14px;
+  color: var(--yellow);
+}
+.overall {
+  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 800;
+}
+.overall b {
+  font: 28px var(--display);
+  margin-right: 4px;
+}
+.review-cards {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+.review-cards button {
+  width: 32%;
+}
+.review-cards small {
+  display: block;
+  margin-top: 8px;
+}
+.clash {
+  position: relative;
+  margin-bottom: 20px;
+}
+.clash > div {
+  animation: impact 0.46s cubic-bezier(0.16, 0.8, 0.25, 1);
+}
+.clash > div:nth-child(2) {
+  --from: 26px;
+}
+@keyframes impact {
+  0% {
+    transform: translateX(var(--from, -26px)) scale(0.72);
+    opacity: 0.25;
+  }
+  70% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+.clash > span {
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  transform: translate(-50%, -50%) skew(-9deg);
+  text-shadow: 0 3px #000;
+  font: 40px var(--display);
+  -webkit-text-stroke: 1px #111;
+}
+.clash b {
+  font: 42px var(--display);
+  display: block;
+}
+.clash .won .face {
+  border-color: var(--yellow);
+  box-shadow: 0 0 22px #ffc30052;
+}
+.won b,
+.gold {
+  color: var(--yellow);
+}
+.versus-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.versus-row > div {
+  gap: 9px;
+  text-align: left;
+  min-width: 0;
+}
+.versus-row > div:nth-child(2) {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.versus-row span {
+  font-size: 14px;
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.versus-row small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+}
+.versus-row img {
+  width: 45px;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.versus-row b {
+  font: 25px var(--display);
+}
+.finish h1 {
+  margin-bottom: 8px;
+}
+.finish details {
+  margin-bottom: 12px;
+}
+.finish summary {
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 13px;
+}
+.finish .row button {
+  padding: 10px 3px;
+}
+.finish .row + .row {
+  margin-top: 8px;
+}
+.details-row {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.details-row > div {
+  overflow-wrap: anywhere;
+}
+.details-row .stats {
+  margin: 10px 0;
+}
+#score {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 14px;
+  width: 100%;
+}
+@media (max-width: 400px), (max-height: 700px) {
+  .arena {
+    padding-top: 6px;
+  }
+  .arena section {
+    margin-top: 14px;
+  }
+  .wallets {
+    margin: 10px 0;
+  }
+  .wallets b {
+    font-size: 20px;
+  }
+  .timer {
+    width: 46px;
+    height: 46px;
+    font-size: 23px;
+  }
+  .pair {
+    margin-top: 12px;
+    gap: 10px;
+    max-width: min(100%, 54vh);
+  }
+  .arena p {
+    font-size: 13px;
+    margin: 10px 0;
+  }
+  .arena .kicker {
+    font-size: 11px;
+  }
+  .round {
+    font-size: 14px;
+  }
+  .arena .secondary,
+  .arena .primary {
+    font-size: 16px;
+    padding: 9px;
+    min-height: 45px;
+  }
+  .controls .row,
+  .private {
+    gap: 6px;
+  }
+  .stats {
+    gap: 5px;
+  }
+  .stat {
+    font-size: 12px;
+  }
+  .versus-row img {
+    width: 32px;
+  }
+  .versus-row > div {
+    gap: 4px;
+  }
+  .versus-row span {
+    font-size: 12px;
+  }
+  .versus-row b {
+    font-size: 20px;
+  }
+  .versus-row small {
+    font-size: 10px;
+  }
+  .bench {
+    margin-top: 8px;
+  }
+  .face small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .arena {
+    width: min(94vw, 800px);
+  }
+  .wallets {
+    margin: -44px auto 8px;
+    width: 60%;
+  }
+  .arena-top span {
+    visibility: hidden;
+  }
+  .arena section:has(.round) {
+    display: grid;
+    grid-template-columns: 43% auto;
+    gap: 6px 16px;
+  }
+  .round {
+    grid-column: 1/-1;
+  }
+  .pair {
+    grid-row: 2/6;
+    margin: 4px auto;
+    width: 100%;
+    max-width: 57vh;
+  }
+  .arena p {
+    margin: 4px 0;
+  }
+  .controls .row button {
+    padding: 5px !important;
+  }
+  .clash {
+    display: flex;
+    max-width: 90%;
+    justify-content: center;
+  }
+  .clash .face {
+    width: 130px;
+  }
+}
