@@ -1,5 +1,6 @@
-# Local project documents
-/docs/
+# Keep local plans private and publish the delivery checklist.
+/docs/*
+!/docs/checklist.md
 
 # Local configuration
 .env

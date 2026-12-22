@@ -4,7 +4,9 @@
 
 ## Reading a matchup
 
-Open **Deck**, choose a fighter and tap **Compare**. A practice clash uses the five base ratings with empty wallets. In an auction each card receives a hidden edition that shifts all five ratings together by −2, −1, 0, +1 or +2. A saved wallet adds one point per ten coins, up to three per clash.
+These comparisons are for the Deck preview. The [3D arena](ARENA-MOVES.md) uses three techniques per fighter and settles a 60-second fight by damage and hits.
+
+Open **Deck**, choose a fighter and tap **Compare**. A Deck comparison uses the five base ratings with empty wallets. In an auction each card receives a hidden edition that shifts all five ratings together by −2, −1, 0, +1 or +2. The comparison formula allows one point per ten coins, up to three, for hypothetical matchups.
 
 The stories inform the play styles. All numbers, activation conditions and cross-series outcomes are game design choices. Defence rewards preventing a hit, while durability represents how well a fighter can continue after taking one. Speed includes reactions. For example, [Ultra Instinct lets Goku react automatically](https://en.dragon-ball-official.com/news/01_900.html), while [Whitebeard continued fighting after a severe wound](https://one-piece.com/story/marineford/index.html).
 
