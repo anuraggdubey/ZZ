@@ -1,0 +1,172 @@
+.rivalry-mode {
+  display: block;
+  font:
+    800 10px/1.3 'Inter Variable',
+    sans-serif;
+  letter-spacing: 0.18em;
+  color: var(--yellow);
+}
+.wallets.rivalry-live {
+  --clock-space: 78px;
+  margin-block: 12px;
+}
+.rivalry-result {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.rivalry-card {
+  --accent: #53e2ff;
+  --avatar: 38px;
+  display: grid;
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 7px;
+  text-align: left;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.rivalry-card:nth-child(2) {
+  --accent: #ff7972;
+  text-align: right;
+  grid-template-columns: minmax(0, 1fr) var(--avatar);
+}
+.rivalry-live .rivalry-card {
+  width: calc((100% - var(--clock-space)) / 2);
+}
+.rivalry-result .rivalry-card {
+  padding: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, #13151c), #191b22);
+  border-top: 2px solid var(--accent);
+}
+.rivalry-card:hover {
+  background-color: #ffffff0e;
+  filter: brightness(1.12);
+}
+.rivalry-card img {
+  width: var(--avatar);
+  height: var(--avatar);
+  grid-row: 1 / 3;
+  object-fit: cover;
+  object-position: center 23%;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+}
+.rivalry-card:nth-child(2) img {
+  grid-column: 2;
+}
+.rivalry-name {
+  color: var(--accent);
+  font-size: clamp(12px, 3.4vw, 16px);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rivalry-rank,
+.rivalry-record {
+  font-size: clamp(11px, 2.7vw, 13px);
+  font-weight: 650;
+  line-height: 1.3;
+}
+.rivalry-card .rivalry-line,
+.rivalry-rating {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.rivalry-live .rivalry-line {
+  justify-content: space-between;
+}
+.rivalry-card:nth-child(2) .rivalry-line,
+.rivalry-card:nth-child(2) .rivalry-rating {
+  flex-direction: row-reverse;
+}
+.rivalry-line b {
+  line-height: 1.1;
+}
+.rivalry-rating {
+  font-size: 14px;
+  font-weight: 750;
+}
+.rating-change {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #0005;
+  color: var(--muted);
+}
+.rating-change[data-sign='1'] {
+  color: #71ffac;
+}
+.rating-change[data-sign='-1'] {
+  color: #ff827b;
+}
+.rivalry-result + .score-label {
+  margin-top: 10px;
+}
+.rivalry-profile {
+  text-align: center;
+}
+.rivalry-profile img {
+  display: block;
+  margin: 12px auto;
+  width: 90px;
+  aspect-ratio: 1;
+  border: 2px solid var(--yellow);
+  object-fit: cover;
+  object-position: center 23%;
+  border-radius: 16px;
+}
+.rivalry-profile h2 {
+  padding: 0;
+  margin: 0 0 6px;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.rivalry-profile > strong {
+  color: var(--yellow);
+}
+.rivalry-profile dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #0c0d11;
+  padding: 12px 0;
+  border-radius: 10px;
+}
+.rivalry-profile dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rivalry-profile dd {
+  margin: 4px 0 0;
+  font: 23px var(--display);
+}
+@media (max-width: 400px), (max-height: 700px) {
+  .wallets.rivalry-live {
+    --clock-space: 60px;
+    margin-block: 6px 8px;
+  }
+  .rivalry-card {
+    --avatar: 30px;
+    column-gap: 4px;
+  }
+  .rivalry-line b {
+    gap: 3px;
+  }
+  .rivalry-line b svg {
+    width: 15px;
+    height: 15px;
+  }
+  .rivalry-rating {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .wallets.rivalry-live {
+    width: calc(100% - 114px);
+    margin-top: -44px;
+  }
+}

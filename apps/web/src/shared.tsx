@@ -40,6 +40,7 @@ export function Modal({
   )
 }
 export type Summary = {
+  rivalName?: string
   matchId?: string
   live?: boolean
   quick?: boolean

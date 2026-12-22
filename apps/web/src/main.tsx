@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
@@ -8,6 +8,8 @@ import {
   Clock3,
   DoorOpen,
   Gamepad2,
+  Trophy,
+  UserRound,
   Gavel,
   History,
   Layers3,
@@ -26,15 +28,18 @@ import { Library, Deck, Face, original, type Portrait } from './Deck'
 import { Modal, historyRows, storeKey, title, sound } from './shared'
 import type { Mode } from './game'
 import Rooms from './Rooms'
-import { remember, resume, type Session } from './live'
+import { ProfilePage, LeaderboardPage } from './Competition'
+import type { Standings } from './profiles'
+import { remember, resume, standings, type Session } from './live'
 import Match from './Match'
 import QuickPlay, { pendingSearch } from './QuickPlay'
 import FighterGuide from './FighterGuide'
+import './navigation.css'
 
 type Panel = 'quick' | 'help' | 'mode' | 'join' | 'create' | 'preview' | 'resume'
-type Page = 'Play' | 'Deck' | 'History'
+type Page = 'Play' | 'Deck' | 'History' | 'Leaderboard' | 'Profile'
 const invite = () => location.hash.startsWith('#invite=')
-const pages = { Play: Gamepad2, Deck: Layers3, History }
+const pages = { Play: Gamepad2, Deck: Layers3, Leaderboard: Trophy, History }
 
 function App() {
   const [page, visit] = useState<Page>('Play')
@@ -44,6 +49,38 @@ function App() {
   const [panel, show] = useState<Panel | null>(
     invite() ? 'join' : pendingSearch() ? 'quick' : resume() ? 'resume' : null,
   )
+  const [data, updateProfiles] = useState<Standings | null>(null)
+  const [error, showError] = useState('')
+  const serial = useRef(0)
+  async function refresh() {
+    const version = ++serial.current
+    showError('')
+    try {
+      const result = await standings()
+      if (serial.current === version) updateProfiles(result)
+    } catch {
+      if (serial.current === version) showError('Couldn’t load the standings. Tap Refresh to try again.')
+    }
+  }
+  async function save(name: string, avatar: number) {
+    ++serial.current
+    const result = await standings({ name, avatar })
+    ++serial.current
+    updateProfiles(result)
+    showError('')
+  }
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    if (game || (page !== 'Play' && page !== 'Leaderboard' && page !== 'Profile')) return
+    void refresh()
+    if (page !== 'Leaderboard') return
+    const id = window.setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 30000)
+    return () => window.clearInterval(id)
+  }, [page, game])
+  const me = data?.me
+  const competition = { data, error, refresh, save, visit }
   const [enabled, mute] = useState(false)
   const [deck, update] = useState(original)
   const [selected, select] = useState(0)
@@ -109,8 +146,8 @@ function App() {
                 <button className="brand" aria-label="ZZ home" onClick={() => visit('Play')}>
                   <img width="69" src="/zz.svg" alt="ZZ" />
                 </button>
-                <nav>
-                  {(Object.keys(pages) as Page[]).map((key) => {
+                <nav aria-label="Main">
+                  {(Object.keys(pages) as (keyof typeof pages)[]).map((key) => {
                     const Icon = pages[key]
                     return (
                       <button
@@ -124,6 +161,22 @@ function App() {
                     )
                   })}
                 </nav>
+                <button
+                  className="my-player"
+                  aria-current={page === 'Profile' ? 'page' : undefined}
+                  aria-label="Player profile"
+                  onClick={() => visit('Profile')}
+                >
+                  {me ? <img src={original[me.avatar].src} alt="" /> : <UserRound />}
+                  <span>
+                    <strong>{me?.name ?? 'Profile'}</strong>
+                    <small>
+                      {me
+                        ? (me.rank ? '#' + me.rank : 'Unranked') + ' · ' + me.rating + ' Elo'
+                        : 'My stats'}
+                    </small>
+                  </span>
+                </button>
                 <button className="bare help" aria-label="How to play" onClick={() => show('help')}>
                   <CircleHelp />
                   <span>How to play</span>
@@ -141,7 +194,11 @@ function App() {
               </div>
             </header>
             <main className="shell home">
-              {page === 'Deck' ? (
+              {page === 'Profile' ? (
+                <ProfilePage {...competition} />
+              ) : page === 'Leaderboard' ? (
+                <LeaderboardPage {...competition} />
+              ) : page === 'Deck' ? (
                 <Library change={setDeck} inspect={preview} />
               ) : page === 'History' ? (
                 <Recent back={() => visit('Play')} />
@@ -151,7 +208,7 @@ function App() {
                     <img className="cover" alt="" src="/art/arena.webp" fetchPriority="high" />
                     <div className="pitch">
                       <div className="kicker">
-                        <i /> Anime Arena
+                        <i /> Anime Arena · Ranked
                       </div>
                       <h1>
                         {squad ? (
@@ -305,6 +362,7 @@ function Recent({ back }: { back: () => void }) {
               {r.live ? <Users /> : <Bot />}
               <span>
                 {title(r.mode)}
+                {r.rivalName ? ' vs ' + r.rivalName : ''}
                 <small>
                   {new Date(r.when).toLocaleString()} ·{' '}
                   {r.quick ? 'Quick Play' : r.live ? 'Friend' : 'Computer'}
@@ -354,8 +412,8 @@ function Rules() {
         it’s a draw.
       </p>
       <small>
-        Quick Play pairs you with another player in the same mode. For a private match, choose Play a
-        friend. Practice uses the computer. All stats are game values.
+        Quick Play is ranked. Both modes count toward your Elo and leaderboard position. Private matches,
+        walkovers and practice do not affect your record. Tap your avatar to edit your profile.
       </small>
     </>
   )

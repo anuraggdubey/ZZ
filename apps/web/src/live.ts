@@ -1,3 +1,4 @@
+import type { Profile, Standings } from './profiles'
 import type { Game, Mode } from './game'
 export type Credentials = { code: string; token: string }
 export type Live = {
@@ -10,6 +11,8 @@ export type Live = {
   offset: number
   game: Game | null
   quick?: boolean
+  players?: [Profile, Profile]
+  changes?: [number, number]
   message?: string
 }
 export type Session = Credentials & { initial: Live }
@@ -19,6 +22,25 @@ export function newToken() {
     n.toString(16).padStart(2, '0'),
   ).join('')
 }
+// A random bearer credential per browser, independent of each room's seat.
+let currentPlayer: string | undefined
+export function browserId() {
+  if (currentPlayer) return currentPlayer
+  const key = 'zz.player.v1'
+  try {
+    const saved = localStorage.getItem(key)
+    if (saved && /^[a-f0-9]{64}$/.test(saved)) return (currentPlayer = saved)
+    currentPlayer = newToken()
+    localStorage.setItem(key, currentPlayer)
+  } catch {
+    currentPlayer ??= newToken()
+  }
+  return currentPlayer
+}
+export function standings(edit?: { name: string; avatar: number }): Promise<Standings> {
+  return post({ op: edit ? 'profile' : 'standings', player: browserId(), ...edit })
+}
+
 export function resume(): Credentials | null {
   try {
     return JSON.parse(sessionStorage.getItem(key) ?? 'null')
@@ -47,12 +69,14 @@ async function post(data: object) {
   if (!response.ok) throw new Error('Could not reach the arena. Try again.')
   const state = await response.json()
   if (state.error) throw new RoomError(state.error)
+  if (state.me && Array.isArray(state.leaders)) return state
   if (!state.code && !state.search) throw new Error('Room service unavailable.')
   return state.search ? state : { ...state, offset: state.now - (sent + performance.now()) / 2 }
 }
 
 export function request({ token, code }: Credentials, op: string, options: object = {}): Promise<Live> {
-  return post({ token, code, op, ...options })
+  const player = op === 'join' || op === 'create' ? browserId() : undefined
+  return post({ token, code, op, player, ...options })
 }
 
 export type Ticket = { token: string; player: string; mode: Mode }

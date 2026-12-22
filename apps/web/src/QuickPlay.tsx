@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
-import { find, newToken, remember, RoomError, type Session, type Ticket } from './live'
+import { browserId, find, newToken, remember, RoomError, type Session, type Ticket } from './live'
 import { Modal } from './shared'
 import type { Mode } from './game'
 import QuickPanel from './QuickPanel'
@@ -24,20 +24,6 @@ export function pendingSearch(): Ticket | null {
 }
 
 type Status = ComponentProps<typeof QuickPanel>['status']
-
-// Tabs share a random browser identity, never a seat credential.
-function browserId() {
-  const key = 'zz.player.v1'
-  try {
-    const saved = localStorage.getItem(key)
-    if (saved && /^[a-f0-9]{64}$/.test(saved)) return saved
-    const id = newToken()
-    localStorage.setItem(key, id)
-    return id
-  } catch {
-    return newToken()
-  }
-}
 
 export default function QuickPlay({ mode, onPlay, onClose }: Props) {
   const [ticket, replace] = useState<Ticket>(

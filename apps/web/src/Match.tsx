@@ -6,7 +6,8 @@ import { Modal, storeKey, historyRows, title, sound } from './shared'
 import { RoomError, request, type Session } from './live'
 import './match.css'
 import Auction from './Auction'
-import { Flip, Review, Stats, Battle, Finish, outcome } from './Showdown'
+import { Flip, Review, Stats, Battle, Finish, PlayerPair, outcome } from './Showdown'
+import './rivalry.css'
 
 type Props = {
   room?: Session
@@ -43,6 +44,9 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
   const terminal = phase === 'finished' || phase === 'walkover'
   const left = Math.max(0, Math.ceil((deadline - now) / 1000))
   const opponent = room ? 'Rival' : 'Computer'
+  const quick = !!room?.initial.quick
+  const players = latest.current?.players ?? room?.initial.players
+  const rivalName = players?.[1].name
   useEffect(() => {
     if (audio && phase === 'open' && left > 0 && left <= 3) sound(780 - 120 * left)
   }, [phase, left, audio])
@@ -124,6 +128,7 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       mode,
       live: !!room,
       quick: room?.initial.quick,
+      rivalName,
       matchId: room ? room.code + '-' + g.started : undefined,
       when: Date.now(),
       outcome: outcome(g),
@@ -142,7 +147,7 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
     } catch {
       /* Storage is optional. */
     }
-  }, [phase, g, mode, room])
+  }, [phase, g, mode, room, rivalName])
   const again = () => {
     if (room) newRoom()
     else {
@@ -177,7 +182,10 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
     <main className="arena">
       <div className="arena-top">
         <img src="/zz.svg" width="46" alt="ZZ" />
-        <span>{title(mode)}</span>
+        <span>
+          {room && <small className="rivalry-mode">{quick ? 'Ranked' : 'Friendly'}</small>}
+          {title(mode)}
+        </span>
         <button
           className="icon"
           aria-label={phase === 'reveal' ? 'Skip request' : 'Leave match'}
@@ -187,19 +195,23 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
         </button>
       </div>
       {!terminal && (
-        <div className="wallets">
-          {([0, 1] as const).map((s) => (
-            <div key={s}>
-              <span>
-                {s && !room ? <Bot /> : <UserRound />}
-                {s ? opponent : 'You'}
-              </span>
-              <b>
-                <Coins />
-                {g.wallets[s]}
-              </b>
-            </div>
-          ))}
+        <div className={players ? 'wallets rivalry-live' : 'wallets'}>
+          {players ? (
+            <PlayerPair players={players} quick={quick} wallets={g.wallets} />
+          ) : (
+            ([0, 1] as const).map((s) => (
+              <div key={s}>
+                <span>
+                  {s && !room ? <Bot /> : <UserRound />}
+                  {s ? opponent : 'You'}
+                </span>
+                <b>
+                  <Coins />
+                  {g.wallets[s]}
+                </b>
+              </div>
+            ))
+          )}
           <div className={'timer ' + (left <= 3 ? 'hot' : '')} aria-label="Seconds remaining">
             {left}
           </div>
@@ -220,7 +232,15 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       ) : phase === 'reveal' ? (
         <Battle g={g} send={send} now={now} />
       ) : phase === 'finished' ? (
-        <Finish quick={!!room?.initial.quick} g={g} again={again} next={next} exit={exit} />
+        <Finish
+          quick={quick}
+          players={players}
+          changes={latest.current?.changes}
+          g={g}
+          again={again}
+          next={next}
+          exit={exit}
+        />
       ) : (
         <section>
           <h1>Walkover</h1>
@@ -259,7 +279,11 @@ export default function Match({ mode, exit, next, newRoom, audio, room }: Props)
       {leave && (
         <Modal label="Leave match" close={() => confirm(false)}>
           <h2>Leave match?</h2>
-          <p>The clock keeps running. Leaving ends this match without a score.</p>
+          <p>
+            {quick && g.played.every(Boolean)
+              ? 'Both players have bid. Your bids will lock and the match will continue. You can’t bid again, and the result will count toward your rating.'
+              : 'The clock keeps running. Leaving ends this match without a score.'}
+          </p>
           <div className="row">
             <button
               className="secondary"

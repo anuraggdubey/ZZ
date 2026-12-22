@@ -1,0 +1,385 @@
+.competition {
+  max-width: 1010px;
+  margin: auto;
+}
+.competition-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: clamp(16px, 2vw, 28px);
+}
+.stat-card,
+.competition-editor,
+.competition-table {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--panel);
+}
+.stat-card,
+.competition-table {
+  overflow: hidden;
+}
+.player-banner {
+  display: grid;
+  grid-template-columns: 31% minmax(0, 1fr);
+  gap: 5%;
+  align-items: center;
+  padding: 6%;
+  background:
+    linear-gradient(111deg, #18161b66 0%, #110f11ec 59%),
+    url('/art/arena.webp') center / cover;
+}
+.player-banner img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  border: 2px solid var(--yellow);
+  border-radius: 10px;
+  transform: rotate(-4deg);
+  box-shadow: 4px 4px #080808ae;
+}
+.player-banner strong {
+  display: block;
+  font: 400 clamp(21px, 2.2vw, 30px) / 1.22 var(--display);
+  margin: 7px 0 5px;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 3px #000a;
+}
+.player-rank,
+.profile-confirm,
+.player-link,
+.competition-table h2,
+.player-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.player-rank {
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.095em;
+  font-weight: 800;
+  color: var(--yellow);
+}
+.player-rating {
+  font-size: 17px;
+  font-weight: 750;
+}
+.player-rating span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.stat-card dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 17px 0;
+  margin: 0;
+  text-align: center;
+  border-top: 1px solid var(--line);
+}
+.stat-card dl > div + div {
+  border-left: 1px solid var(--line);
+}
+.stat-card dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.stat-card dd {
+  font: 22px/1.2 var(--display);
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+.stat-card dl > div:first-child dd {
+  color: #75ebca;
+}
+.stat-card dl > div:nth-child(2) dd {
+  color: #ff8d86;
+}
+.player-link {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  color: var(--yellow);
+  font-weight: 700;
+  font-size: 14px;
+  justify-content: space-between;
+  padding: 15px 20px;
+}
+.player-link:hover,
+.rank-row:hover {
+  background: #ffffff09;
+}
+.player-note {
+  align-items: flex-start;
+  margin: 13px 0 0;
+  font-size: 13px;
+}
+.player-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.rank-rules summary {
+  color: var(--yellow);
+  font-size: 13px;
+  font-weight: 650;
+  padding: 14px 0;
+  cursor: pointer;
+}
+.rank-rules p {
+  font-size: 13px;
+  margin: 0;
+}
+.competition .competition-error {
+  color: #ffaca8;
+  overflow-wrap: anywhere;
+  margin: 0 0 16px;
+}
+.competition-editor {
+  padding: clamp(14px, 2.5vw, 26px);
+}
+.competition-editor label,
+.competition-editor legend {
+  display: block;
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 10px;
+  padding: 0;
+}
+.competition-editor input {
+  background: #0e1017;
+  padding: 12px;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #555963;
+  font-size: 16px;
+  font-weight: 600;
+}
+.competition-editor input[aria-invalid='true'] {
+  border-color: #ff8d86;
+}
+.competition-editor input[aria-invalid='true'] + small {
+  color: #ffaca8;
+}
+.competition-editor small {
+  display: block;
+  margin-top: 7px;
+}
+.competition-editor fieldset {
+  padding: 0;
+  margin: 22px 0;
+  border: 0;
+  min-width: 0;
+}
+.avatar-options {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.avatar-options button {
+  position: relative;
+  border-radius: 9px;
+  border: 2px solid transparent;
+  overflow: hidden;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+.avatar-options img {
+  display: block;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.avatar-options button:hover {
+  border-color: #fff;
+}
+.avatar-options button[aria-pressed='true'] {
+  border-color: var(--yellow);
+  box-shadow: 0 0 12px #ffda2147;
+}
+.avatar-options button svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: var(--yellow);
+  color: #0e0f14;
+  border-top-left-radius: 7px;
+  padding: 2px;
+}
+.competition-editor .primary {
+  width: 100%;
+}
+.profile-confirm {
+  color: #75ebca;
+  font-size: 14px;
+  font-weight: 650;
+  justify-content: center;
+  padding-top: 12px;
+}
+.competition-table h2 {
+  justify-content: flex-start;
+  color: var(--yellow);
+  font-size: 21px;
+  padding: 17px 20px;
+}
+.rank-head,
+.rank-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 55px 38px minmax(0, 1fr) 52px 60px 15px;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 11px 16px;
+}
+.rank-head {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 11px;
+  font-weight: 750;
+  background: #111218;
+}
+.rank-head span:nth-child(2) {
+  grid-column: span 2;
+}
+.rank-head span:last-child,
+.rank-wins {
+  text-align: right;
+}
+.rank-row {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rank-row[data-mine='true'] {
+  box-shadow: inset 3px 0 var(--yellow);
+  background: #ffda2110;
+}
+.rank-row img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.rank-name {
+  overflow-wrap: anywhere;
+}
+.rank-record {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.rank-name small {
+  display: inline-block;
+  margin-left: 7px;
+  color: var(--yellow);
+}
+.rank-row b {
+  font: 20px var(--display);
+  text-align: right;
+}
+.rank-row > svg {
+  color: var(--muted);
+  width: 15px;
+}
+.place {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+}
+.place[data-place='1'] {
+  color: var(--yellow);
+}
+.place[data-place='2'] {
+  color: #e2e9ff;
+}
+.place[data-place='3'] {
+  color: #f0a573;
+}
+.place svg {
+  width: 16px;
+  height: 16px;
+}
+.competition-loading,
+.rank-empty {
+  text-align: center;
+  padding: 36px 16px;
+  color: var(--muted);
+}
+.rank-empty svg {
+  color: var(--yellow);
+  margin-bottom: 14px;
+}
+.rank-empty h3 {
+  color: white;
+}
+.rank-empty p {
+  max-width: 275px;
+  margin: 10px auto;
+}
+@media (max-width: 825px) {
+  .competition {
+    max-width: 620px;
+  }
+  .competition-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .player-banner {
+    grid-template-columns: 75px minmax(0, 1fr);
+    padding: 15px;
+  }
+  .stat-card dl {
+    padding: 12px 0;
+  }
+  .player-link {
+    padding: 12px 16px;
+  }
+  .rank-rules summary {
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 500px) {
+  .avatar-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rank-head,
+  .rank-row {
+    grid-template-columns: 36px 32px minmax(0, 1fr) 41px 14px;
+    padding: 10px;
+    gap: 7px;
+  }
+  .rank-wins {
+    display: none;
+  }
+  .rank-row {
+    font-size: 13px;
+  }
+  .competition-table h2 {
+    font-size: 19px;
+    padding: 14px;
+  }
+  .rank-head {
+    font-size: 10px;
+  }
+  .rank-row .place svg {
+    width: 13px;
+  }
+  .rank-row b {
+    font-size: 17px;
+  }
+}
+@media (max-width: 360px) {
+  .stat-card dt {
+    font-size: 11px;
+  }
+  .stat-card dd {
+    font-size: 20px;
+  }
+  .player-banner strong {
+    font-size: 19px;
+  }
+}

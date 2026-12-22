@@ -2,6 +2,7 @@ import { useContext, useState } from 'react'
 import {
   Ban,
   Check,
+  Coins,
   Eye,
   LockKeyhole,
   RotateCcw,
@@ -13,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import type { Action, Card, Game } from './game'
+import type { Profile } from './profiles'
 import { Deck, Face } from './Deck'
 import { Modal, title } from './shared'
 import { abilityText, statNames } from './fighters'
@@ -25,6 +27,101 @@ const coins = (n: number) => n + (n === 1 ? ' coin' : ' coins')
 
 export const outcome = (g: Game) =>
   g.result?.winner === null ? 'Draw' : g.result?.winner === 0 ? 'Victory' : 'Defeat'
+
+type PlayerPairProps = {
+  players: [Profile, Profile]
+  quick: boolean
+  wallets?: [number, number]
+  changes?: [number, number]
+}
+
+const rankLabel = (p: Profile) => (p.rank === null ? 'Unranked' : '#' + p.rank)
+
+export function PlayerPair({ players, quick, wallets, changes }: PlayerPairProps) {
+  const [selected, inspect] = useState<0 | 1 | null>(null)
+  const player = selected === null ? null : players[selected]
+  return (
+    <>
+      {sides.map((s) => {
+        const p = players[s]
+        const delta = quick ? changes?.[s] : undefined
+        const balance = wallets ? coins(wallets[s]) : p.rating + ' Elo'
+        return (
+          <button
+            key={s}
+            className="rivalry-card"
+            aria-label={(s ? 'Rival profile · ' : 'Your profile · ') + p.name}
+            aria-description={
+              rankLabel(p) + ', ' + balance + ', ' + p.wins + ' wins, ' + p.losses + ' losses'
+            }
+            aria-haspopup="dialog"
+            onClick={() => inspect(s)}
+          >
+            <img src={'/art/' + p.avatar + '.webp'} alt="" />
+            <strong className="rivalry-name" dir="auto">
+              {p.name}
+            </strong>
+            <small className="rivalry-rank">{rankLabel(p)}</small>
+            <span className="rivalry-line">
+              {wallets && (
+                <b>
+                  <Coins aria-hidden="true" />
+                  {wallets[s]}
+                </b>
+              )}
+              <small className="rivalry-record">
+                {p.wins}W · {p.losses}L
+              </small>
+            </span>
+            {!wallets && (
+              <span className="rivalry-rating">
+                {p.rating} Elo
+                {delta !== undefined && (
+                  <strong className="rating-change" data-sign={Math.sign(delta)}>
+                    {delta > 0 ? '+' : ''}
+                    {delta}
+                  </strong>
+                )}
+              </span>
+            )}
+          </button>
+        )
+      })}
+      {player && (
+        <Modal label="Player profile" close={() => inspect(null)}>
+          <div className="rivalry-profile">
+            <small>
+              {selected ? 'Rival' : 'You'} · {quick ? 'Ranked' : 'Friendly'}
+            </small>
+            <img src={'/art/' + player.avatar + '.webp'} alt="" />
+            <h2 dir="auto">{player.name}</h2>
+            <strong>
+              {rankLabel(player)} · {player.rating} Elo
+            </strong>
+            <dl>
+              <div>
+                <dt>Wins</dt>
+                <dd>{player.wins}</dd>
+              </div>
+              <div>
+                <dt>Losses</dt>
+                <dd>{player.losses}</dd>
+              </div>
+              <div>
+                <dt>Draws</dt>
+                <dd>{player.draws}</dd>
+              </div>
+            </dl>
+            <p>
+              {quick ? 'Quick Play counts toward your rank.' : 'Friendly matches don’t affect your rank.'}
+            </p>
+            {wallets && <small>The match clock is still running.</small>}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
 
 export function Stats({ card }: { card: Card }) {
   return (
@@ -258,12 +355,16 @@ function resultReason(g: Game, round: number | null, name: (id: number) => strin
 export function Finish({
   g,
   quick,
+  players,
+  changes,
   again,
   next,
   exit,
 }: {
   g: Game
   quick: boolean
+  players?: [Profile, Profile]
+  changes?: [number, number]
   again: () => void
   next: () => void
   exit: () => void
@@ -280,7 +381,7 @@ export function Finish({
     'ZZ · ' +
     title(g.mode) +
     ' vs ' +
-    opponent(g).toLowerCase() +
+    (players?.[1].name ?? opponent(g).toLowerCase()) +
     ' · ' +
     outcome(g) +
     ' ' +
@@ -305,6 +406,11 @@ export function Finish({
         </h1>
       </div>
       <p aria-live="polite">{resultReason(g, round, (id) => deck[id].name)}</p>
+      {players && (
+        <div className="rivalry-result">
+          <PlayerPair players={players} quick={quick} changes={changes} />
+        </div>
+      )}
       <div className="score-label">
         <span>You · {coins(g.wallets[0])}</span>
         <span>

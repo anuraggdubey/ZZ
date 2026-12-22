@@ -1,0 +1,152 @@
+.top .my-player {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 4px 6px;
+  gap: 10px;
+  text-align: left;
+  min-width: 0;
+  border-radius: 9px;
+}
+.my-player:hover,
+.my-player[aria-current] {
+  background: #252730;
+}
+.my-player img,
+.my-player > svg {
+  height: 40px;
+  width: 40px;
+  border: 2px solid var(--yellow);
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.my-player img[src='/art/7.webp'],
+.avatar-options img[src='/art/7.webp'],
+.rank-row img[src='/art/7.webp'],
+.player-banner img[src='/art/7.webp'],
+.rivalry-card img[src='/art/7.webp'],
+.rivalry-profile img[src='/art/7.webp'] {
+  object-position: top center;
+}
+.my-player > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.my-player strong {
+  font-size: 14px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.my-player small {
+  color: var(--yellow);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.top .help {
+  margin-left: 14px;
+}
+.top nav {
+  margin-left: 36px;
+  gap: 24px;
+}
+@media (max-width: 1140px) {
+  .top .help span {
+    display: none;
+  }
+  .top nav {
+    margin-left: 25px;
+    gap: 16px;
+  }
+  .top .help,
+  .top .icon {
+    margin-left: 4px;
+  }
+}
+@media (max-width: 990px) {
+  .top nav svg {
+    display: none;
+  }
+  .top nav {
+    margin-left: 18px;
+    gap: 14px;
+  }
+  .top .brand img {
+    width: 48px;
+  }
+}
+@media (max-width: 800px) {
+  .top {
+    height: 62px;
+    gap: 2px;
+  }
+  .top .brand img {
+    width: 44px;
+  }
+  .top .my-player {
+    margin-right: auto;
+    gap: 7px;
+  }
+  .my-player img,
+  .my-player > svg {
+    width: 36px;
+    height: 36px;
+  }
+  .my-player strong {
+    font-size: 13px;
+  }
+  .my-player small {
+    font-size: 10px;
+  }
+  .top .help,
+  .top .icon {
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .top nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.35fr 1fr;
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    height: calc(62px + env(safe-area-inset-bottom));
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: #101116fa;
+    border-top: 1px solid #343741;
+    margin: 0;
+    gap: 0;
+  }
+  .top nav button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .top nav svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+  .top nav [aria-current]:after {
+    inset: 0 15% auto;
+  }
+  main.home {
+    padding-bottom: calc(85px + env(safe-area-inset-bottom));
+  }
+  .home button {
+    scroll-margin-bottom: 80px;
+  }
+}
+@media (max-width: 365px) {
+  .top .brand img {
+    width: 37px;
+  }
+  .my-player strong {
+    font-size: 12px;
+  }
+  .top .my-player {
+    padding-inline: 2px;
+  }
+}

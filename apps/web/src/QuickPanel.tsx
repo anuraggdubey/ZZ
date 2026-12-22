@@ -42,7 +42,7 @@ export default function QuickPanel({ mode, seconds, status, onCancel, onRetry }:
       </div>
       <h3 role="status">{labels[status]}</h3>
       <div className="quick-summary">
-        <span>{title(mode)} · 1v1</span>
+        <span>{title(mode)} · Ranked</span>
         <span role="timer" aria-label={'Search time ' + elapsed + ' seconds'}>
           <Clock3 size={15} />
           {time}
